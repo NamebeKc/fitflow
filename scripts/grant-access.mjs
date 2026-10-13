@@ -120,9 +120,36 @@ async function grant(email, days, reason) {
   let user;
   try {
     user = await auth.getUserByEmail(email);
-  } catch {
-    console.error(`No account found for ${email}`);
-    console.error("They need to sign up first — the grant attaches to a UID.");
+  } catch (error) {
+    // DISTINGUISH "no such user" FROM "could not ask".
+    //
+    // This used to swallow every error and report "No account found",
+    // which on 13 October sent a debugging session chasing a missing
+    // account for ten minutes when the real fault was that the machine
+    // could not reach oauth2.googleapis.com — the credential never
+    // exchanged for a token. A lookup that cannot run is not a lookup
+    // that returned nothing, and conflating them points you at the
+    // wrong half of the system.
+    const code = error?.errorInfo?.code ?? error?.code ?? "";
+
+    if (code === "auth/user-not-found") {
+      console.error(`No account found for ${email}`);
+      console.error("They need to sign up first — the grant attaches to a UID.");
+      process.exit(1);
+    }
+
+    console.error(`Could not look up ${email}: ${code || error?.message}`);
+    if (code === "app/invalid-credential") {
+      console.error(
+        "The credentials in .env.local could not be exchanged for a token.",
+      );
+      console.error(
+        "Usually a network problem, not a bad key — this needs to reach",
+      );
+      console.error(
+        "oauth2.googleapis.com. Check you are not on a restricted network.",
+      );
+    }
     process.exit(1);
   }
 
