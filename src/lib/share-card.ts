@@ -10,17 +10,47 @@ import type { SharePhoto } from "@/lib/share-photo";
 
 /**
  * ── SHAREABLE WORKOUT CARD ──────────────────────────────────────────
- * Renders a logged session as a 1080×1080 PNG, entirely in the
- * browser.
+ * Renders a logged session as a PNG or JPEG, entirely in the browser.
  *
  * Client-side canvas rather than server-rendered images: a share costs
  * nothing, needs no Cloud Run compute, and appears instantly. Since
  * every share is potential acquisition, the marginal cost of the
  * channel being zero matters.
  *
- * Square is deliberate — 1080×1080 posts natively to Instagram feed,
- * X, LinkedIn, WhatsApp status, and Facebook without cropping. A
- * portrait card looks better in one place and gets cut in five.
+ * ── TWO FORMATS, AND WHY THE SQUARE-ONLY ARGUMENT WAS WRONG ─────────
+ * This file used to carry a confident note saying square was
+ * deliberate, because 1080² "posts natively to Instagram feed, X,
+ * LinkedIn, WhatsApp status, and Facebook without cropping", and that
+ * "a portrait card looks better in one place and gets cut in five".
+ *
+ * The WhatsApp Status claim in that list is false. Status is a 9:16
+ * surface. A square posted there is not shown uncropped — it is
+ * letterboxed into a band with the platform's own fill above and
+ * below, and the card ends up occupying just over half the screen in
+ * the one channel that matters most to a Nigerian audience. The same
+ * is true of Instagram Stories and Reels covers.
+ *
+ * So there are two formats now, and they are not the same card at two
+ * sizes:
+ *
+ *   square (1080×1080)  — Instagram feed, X, LinkedIn, Facebook.
+ *   story  (1080×1920)  — WhatsApp Status, Instagram Stories, Reels.
+ *
+ * The story format is NOT a stretched square. Its composition keeps
+ * every type size and every horizontal measure identical (type that
+ * grows with the canvas stops matching the app it came from), and
+ * spends the extra 840px on vertical placement instead:
+ *
+ *   - Without a photo the square composition is kept intact and
+ *     centred, so the text card sits in the middle 1080 of the frame.
+ *     The top and bottom thirds are flat brand obsidian, which is also
+ *     exactly where WhatsApp paints the sender header and the reply
+ *     bar, and where Instagram reserves its ~250px safe insets. The
+ *     card lands untouched by both.
+ *   - With a photo the extra height goes to the photo. The band grows
+ *     from 600 to 1300 and the text block is pushed down to sit on it,
+ *     which is the shape a Status post actually wants: a big picture
+ *     with the numbers under it.
  *
  * WHAT IS NEVER ON THE CARD: weight, BMI, height, or any body metric.
  * People share these publicly and permanently. The card celebrates
@@ -35,16 +65,133 @@ import type { SharePhoto } from "@/lib/share-photo";
  */
 const SHARE_DOMAIN = "adimfit.com";
 
-const SIZE = 1080;
+export type ShareFormat = "square" | "story";
+
+export const SHARE_FORMATS: ReadonlyArray<{
+  id: ShareFormat;
+  /** Button label. Short enough for a two-up segmented control. */
+  label: string;
+  /** Where it goes, in the user's words rather than ours. */
+  hint: string;
+  width: number;
+  height: number;
+}> = [
+  {
+    id: "story",
+    label: "Status",
+    hint: "WhatsApp Status, Stories, Reels",
+    width: 1080,
+    height: 1920,
+  },
+  {
+    id: "square",
+    label: "Post",
+    hint: "Instagram, X, LinkedIn, Facebook",
+    width: 1080,
+    height: 1080,
+  },
+];
+
+export const DEFAULT_SHARE_FORMAT: ShareFormat = "story";
 
 /**
- * Height of the photo band in the photo-forward layout.
+ * Every measurement the two layouts differ by.
  *
- * 600 of 1080 — the photo has to be the first thing read, or attaching
- * one is pointless. Everything below is solid obsidian, so text
- * contrast in the lower 44% does not depend on the image at all.
+ * WHY A TABLE AND NOT ARITHMETIC. The obvious refactor was to replace
+ * the old `const SIZE = 1080` with a width and a height and let every
+ * offset derive from them. That fails immediately: the offsets in this
+ * file are not fractions of the canvas, they are absolute distances
+ * tuned against absolute font sizes. Multiplying y=836 by 1920/1080
+ * moves a 100px numeral 650px down the frame while leaving it 100px
+ * tall, and the spacing it was tuned for is gone.
+ *
+ * So the horizontal measures and all type sizes are shared and fixed,
+ * and this table carries only the vertical anchors — which is the only
+ * axis that actually changed.
+ *
+ * `bodyTop` is a translation applied to the body composition, so every
+ * y-coordinate in `drawContent` and `drawPhotoContent` stays written in
+ * the square card's own numbers. That keeps the square render
+ * byte-for-byte what it was and makes the story render reviewable as a
+ * single offset rather than ~30 edited constants.
  */
-const PHOTO_BAND = 600;
+interface Layout {
+  width: number;
+  height: number;
+  /** The inner card edge. */
+  frame: { x: number; y: number; w: number; h: number; r: number };
+  /** Top edge of the logo lockup. */
+  logoTop: number;
+  /** Added to every y in the body composition. */
+  bodyTop: number;
+  /** Footer anchor, absolute. */
+  footerY: number;
+  /** Photo band height. Photo layout only. */
+  photoBand: number;
+  /** Height of the top scrim gradient, which protects the logo. */
+  topScrim: number;
+  /** Where the bottom scrim starts its ramp. */
+  bottomScrimStart: number;
+}
+
+function layoutFor(format: ShareFormat, hasPhoto: boolean): Layout {
+  if (format === "square") {
+    return {
+      width: 1080,
+      height: 1080,
+      frame: { x: 48, y: 48, w: 984, h: 984, r: 48 },
+      logoTop: 96,
+      bodyTop: 0,
+      footerY: 940,
+      photoBand: 600,
+      topScrim: 200,
+      bottomScrimStart: 300,
+    };
+  }
+
+  // ── story, with a photo ───────────────────────────────────────────
+  // Poster shape: the band takes the top 68% of the frame and the text
+  // block rides its foot. bodyTop is set so the detail row lands 16px
+  // above the footer rule, the same relationship the square card has.
+  if (hasPhoto) {
+    return {
+      width: 1080,
+      height: 1920,
+      frame: { x: 48, y: 48, w: 984, h: 1824, r: 48 },
+      // 260, not 180. Instagram Stories reserves the top and bottom
+      // 250px of a 1920 frame for its own controls, and a wordmark at
+      // 180 lands under the close button. 260 also clears WhatsApp's
+      // sender header, which only occupies the top ~140px.
+      logoTop: 260,
+      bodyTop: 700,
+      // 280px of bottom margin: inside Instagram's ~250px bottom safe
+      // inset and clear of WhatsApp's reply bar.
+      footerY: 1640,
+      photoBand: 1300,
+      // Deep enough that the foot of the logo sits on the same ~0.12
+      // scrim alpha the square card gives it, rather than on a fade
+      // that has already run out.
+      topScrim: 420,
+      bottomScrimStart: 650,
+    };
+  }
+
+  // ── story, no photo ───────────────────────────────────────────────
+  // The square composition, unchanged, centred. 420px of flat obsidian
+  // above and below, which is both the safe inset and the reason the
+  // platform never gets to pick a letterbox colour for us.
+  return {
+    width: 1080,
+    height: 1920,
+    frame: { x: 48, y: 468, w: 984, h: 984, r: 48 },
+    logoTop: 516,
+    bodyTop: 420,
+    footerY: 1360,
+    photoBand: 600,
+    topScrim: 200,
+    bottomScrimStart: 300,
+  };
+}
 
 /**
  * The card carries LITERAL colours because canvas cannot read CSS
@@ -87,23 +234,31 @@ export interface ShareCardData {
   /** First name, if the user wants it on the card. */
   name?: string;
   /**
+   * Which surface this card is being made for. Defaults to `story`,
+   * because WhatsApp Status is where these actually get posted.
+   */
+  format?: ShareFormat;
+  /**
    * An optional photo the user attached at share time, decoded by
    * `share-photo.ts`.
    *
    * Drawn here and dropped when the dialog closes. Nothing in this
    * module or that one uploads or persists it — the only artefact that
-   * outlives the share is the composited PNG the user chose to post.
+   * outlives the share is the composited image the user chose to post.
    */
   photo?: SharePhoto | null;
 }
 
-/** Draws the card and returns it as a PNG blob. */
+/** Draws the card and returns it as an image blob. */
 export async function renderShareCard(
   data: ShareCardData,
 ): Promise<Blob | null> {
+  const photo = data.photo ?? null;
+  const L = layoutFor(data.format ?? DEFAULT_SHARE_FORMAT, photo !== null);
+
   const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+  canvas.width = L.width;
+  canvas.height = L.height;
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
@@ -118,10 +273,8 @@ export async function renderShareCard(
     // Non-fatal — system fallback still renders.
   }
 
-  const photo = data.photo ?? null;
-
-  drawBackground(ctx, photo);
-  await drawLogo(ctx);
+  drawBackground(ctx, L, photo);
+  await drawLogo(ctx, L);
 
   // Two templates, not one template with a photo switch. The card
   // without a photo is a dense text card and every measurement in
@@ -130,12 +283,12 @@ export async function renderShareCard(
   // session detail. Branching here keeps the original card byte-for-
   // byte identical rather than slowly compromising both.
   if (photo) {
-    drawPhotoContent(ctx, data);
+    drawPhotoContent(ctx, L, data);
   } else {
-    drawContent(ctx, data);
+    drawContent(ctx, L, data);
   }
 
-  drawFooter(ctx);
+  drawFooter(ctx, L);
 
   // FORMAT FOLLOWS CONTENT, and it matters more than it looks.
   //
@@ -148,11 +301,15 @@ export async function renderShareCard(
   // A photograph is close to the worst case for PNG, and the gap widens
   // with real sensor noise — a large file is slow to hand to a share
   // sheet and gets recompressed by some targets anyway. At q=0.9 the
-  // JPEG is
-  // indistinguishable here: the top band is a photo already, and
-  // everything below it is flat obsidian, which JPEG encodes almost
+  // JPEG is indistinguishable here: the top band is a photo already,
+  // and everything below it is flat obsidian, which JPEG encodes almost
   // perfectly.
-  const type = data.photo ? "image/jpeg" : "image/png";
+  //
+  // The story format is 1.78× the pixels, so the no-photo PNG lands
+  // near 1.1MB. Still well inside what a share sheet will take, and
+  // PNG stays correct for it: that card is flat fields and type, which
+  // is where JPEG's ringing around 100px numerals would show.
+  const type = photo ? "image/jpeg" : "image/png";
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), type, 0.9);
@@ -161,12 +318,13 @@ export async function renderShareCard(
 
 function drawBackground(
   ctx: CanvasRenderingContext2D,
+  L: Layout,
   photo: SharePhoto | null,
 ) {
   ctx.fillStyle = PRESS;
-  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillRect(0, 0, L.width, L.height);
 
-  if (photo) drawPhoto(ctx, photo);
+  if (photo) drawPhoto(ctx, L, photo);
 
   // NO BLOOM. The lime radial glow that used to sit top-left is gone
   // with the rest of the glows (design.md section 4.4). It was already
@@ -179,7 +337,7 @@ function drawBackground(
     ? "rgba(255, 255, 255, 0.14)"
     : "rgba(255, 255, 255, 0.07)";
   ctx.lineWidth = 2;
-  roundedRect(ctx, 48, 48, SIZE - 96, SIZE - 96, 48);
+  roundedRect(ctx, L.frame.x, L.frame.y, L.frame.w, L.frame.h, L.frame.r);
   ctx.stroke();
 }
 
@@ -188,11 +346,11 @@ function drawBackground(
  *
  * WHY A BAND AND NOT A FULL-BLEED BACKGROUND. Full-bleed was the first
  * version and it worked, but it cost the photo everything: keeping text
- * legible across a whole 1080² frame means ~0.6–0.8 darkening
- * everywhere, and a face under 0.7 darkening is no longer a face. The
- * point of attaching a photo is that the person is in it.
+ * legible across a whole frame means ~0.6–0.8 darkening everywhere, and
+ * a face under 0.7 darkening is no longer a face. The point of
+ * attaching a photo is that the person is in it.
  *
- * Confining the image to the top 600px means only the logo and the
+ * Confining the image to the top band means only the logo and the
  * caption sit on it. Everything with real contrast demands — the
  * activity, the duration, the footer — sits on solid obsidian below,
  * where legibility is guaranteed by construction instead of by scrim
@@ -209,14 +367,25 @@ function drawBackground(
  * offset that frames a full-body shot beheads a square selfie, because
  * the two overflow the band by wildly different amounts. Anchoring on a
  * fraction of the SOURCE image is stable across both.
+ *
+ * THE STORY BAND IS A BETTER DEAL THAN THE SQUARE ONE. At 1080×1300 it
+ * is close to the 3:4 or 9:16 a phone camera actually produces, so a
+ * portrait photo is barely cropped at all — where the square card's
+ * 1080×600 band throws away most of its height.
  */
-function drawPhoto(ctx: CanvasRenderingContext2D, photo: SharePhoto) {
+function drawPhoto(
+  ctx: CanvasRenderingContext2D,
+  L: Layout,
+  photo: SharePhoto,
+) {
+  const band = L.photoBand;
+
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, SIZE, PHOTO_BAND);
+  ctx.rect(0, 0, L.width, band);
   ctx.clip();
 
-  const scale = Math.max(SIZE / photo.width, PHOTO_BAND / photo.height);
+  const scale = Math.max(L.width / photo.width, band / photo.height);
   const width = photo.width * scale;
   const height = photo.height * scale;
 
@@ -224,37 +393,33 @@ function drawPhoto(ctx: CanvasRenderingContext2D, photo: SharePhoto) {
   // at the centre of the band, then clamp so the image can never be
   // pulled far enough to expose background at either edge.
   const FOCUS = 0.32;
-  const offsetY = Math.min(
-    0,
-    Math.max(PHOTO_BAND - height, PHOTO_BAND / 2 - height * FOCUS),
-  );
+  const offsetY = Math.min(0, Math.max(band - height, band / 2 - height * FOCUS));
 
-  ctx.drawImage(photo.source, (SIZE - width) / 2, offsetY, width, height);
+  ctx.drawImage(photo.source, (L.width - width) / 2, offsetY, width, height);
 
   // Flat knock-back. Enough to stop a blown-out highlight glaring in a
   // feed, light enough that the photo still reads as a photograph.
   // Indigo-deep, not neutral black: a cool scrim keeps skin tones warm
   // by contrast instead of greying them. design.md section 6.9.
   ctx.fillStyle = "rgba(28, 43, 83, 0.22)";
-  ctx.fillRect(0, 0, SIZE, PHOTO_BAND);
+  ctx.fillRect(0, 0, L.width, band);
 
-  // Top scrim: the logo sits at y=96 and has to survive a white sky or
-  // a bright wall.
-  const top = ctx.createLinearGradient(0, 0, 0, 200);
+  // Top scrim: the logo has to survive a white sky or a bright wall.
+  const top = ctx.createLinearGradient(0, 0, 0, L.topScrim);
   top.addColorStop(0, "rgba(9, 10, 12, 0.60)");
   top.addColorStop(1, "rgba(9, 10, 12, 0)");
   ctx.fillStyle = top;
-  ctx.fillRect(0, 0, SIZE, 200);
+  ctx.fillRect(0, 0, L.width, L.topScrim);
 
-  // Bottom scrim: holds nothing until y≈300, then ramps hard so the
-  // caption at y≈470–554 sits on near-solid ground and the band ends
-  // flush with the card's own background.
-  const bottom = ctx.createLinearGradient(0, 300, 0, PHOTO_BAND);
+  // Bottom scrim: holds nothing for the first half of the band, then
+  // ramps hard so the caption sits on near-solid ground and the band
+  // ends flush with the card's own background.
+  const bottom = ctx.createLinearGradient(0, L.bottomScrimStart, 0, band);
   bottom.addColorStop(0, "rgba(9, 10, 12, 0)");
   bottom.addColorStop(0.55, "rgba(9, 10, 12, 0.66)");
   bottom.addColorStop(1, "rgba(9, 10, 12, 1)");
   ctx.fillStyle = bottom;
-  ctx.fillRect(0, 300, SIZE, PHOTO_BAND - 300);
+  ctx.fillRect(0, L.bottomScrimStart, L.width, band - L.bottomScrimStart);
 
   ctx.restore();
 }
@@ -276,30 +441,38 @@ function drawPhoto(ctx: CanvasRenderingContext2D, photo: SharePhoto) {
  * POSITIONS ARE FIXED, NOT FLOWED. This layout has no variable-height
  * block left in it, so a running Y cursor would buy nothing and would
  * reintroduce the overlap class of bug documented on `drawContent`.
+ *
+ * Coordinates below are the square card's. `L.bodyTop` translates the
+ * whole block for the story format; see `layoutFor`.
  */
-function drawPhotoContent(ctx: CanvasRenderingContext2D, data: ShareCardData) {
+function drawPhotoContent(
+  ctx: CanvasRenderingContext2D,
+  L: Layout,
+  data: ShareCardData,
+) {
   const { workout, streakWeeks } = data;
   const LEFT = 96;
-  const RIGHT = SIZE - 96;
+  const RIGHT = L.width - 96;
   const WIDTH = RIGHT - LEFT;
+  const TOP = L.bodyTop;
 
   // ── Caption, over the foot of the photo ───────────────────────────
   ctx.strokeStyle = ACCENT;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(LEFT, 470);
-  ctx.lineTo(LEFT + 52, 470);
+  ctx.moveTo(LEFT, TOP + 470);
+  ctx.lineTo(LEFT + 52, TOP + 470);
   ctx.stroke();
 
   ctx.fillStyle = INK;
   ctx.font = `500 32px ${sansStack()}`;
-  wrapText(ctx, quote(workout), LEFT, 512, WIDTH - 40, 42);
+  wrapText(ctx, quote(workout), LEFT, TOP + 512, WIDTH - 40, 42);
 
   // ── Eyebrow ───────────────────────────────────────────────────────
   ctx.fillStyle = ACCENT;
   ctx.font = `500 26px ${monoStack()}`;
   ctx.letterSpacing = "5px";
-  ctx.fillText("SESSION COMPLETE", LEFT, 650);
+  ctx.fillText("SESSION COMPLETE", LEFT, TOP + 650);
   ctx.letterSpacing = "0px";
 
   // ── Activity ──────────────────────────────────────────────────────
@@ -308,18 +481,18 @@ function drawPhotoContent(ctx: CanvasRenderingContext2D, data: ShareCardData) {
   const label = activityLabel(workout.activity);
   ctx.fillStyle = INK;
   fitFont(ctx, label, WIDTH, 72, 40, 600, sansStack());
-  ctx.fillText(label, LEFT, 728);
+  ctx.fillText(label, LEFT, TOP + 728);
 
   // ── Duration ──────────────────────────────────────────────────────
   ctx.fillStyle = ACCENT;
   ctx.font = `500 100px ${monoStack()}`;
   const minutes = String(workout.durationMin);
-  ctx.fillText(minutes, LEFT, 836);
+  ctx.fillText(minutes, LEFT, TOP + 836);
 
   const minutesWidth = ctx.measureText(minutes).width;
   ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
   ctx.font = `400 32px ${sansStack()}`;
-  ctx.fillText("min", LEFT + minutesWidth + 16, 836);
+  ctx.fillText("min", LEFT + minutesWidth + 16, TOP + 836);
 
   // ── Detail row ────────────────────────────────────────────────────
   const details: string[] = [
@@ -333,7 +506,7 @@ function drawPhotoContent(ctx: CanvasRenderingContext2D, data: ShareCardData) {
   ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
   ctx.font = `400 24px ${monoStack()}`;
   ctx.letterSpacing = "2px";
-  ctx.fillText(details.join("   ·   ").toUpperCase(), LEFT, 872);
+  ctx.fillText(details.join("   ·   ").toUpperCase(), LEFT, TOP + 872);
   ctx.letterSpacing = "0px";
 }
 
@@ -359,7 +532,7 @@ function fitFont(
   return size;
 }
 
-async function drawLogo(ctx: CanvasRenderingContext2D) {
+async function drawLogo(ctx: CanvasRenderingContext2D, L: Layout) {
   try {
     // Horizontal lockup: on a shared image the wordmark is doing the
     // work, since a stranger seeing the mark alone learns nothing.
@@ -369,12 +542,12 @@ async function drawLogo(ctx: CanvasRenderingContext2D) {
     const logo = await loadImage("/logo-horizontal.png");
     const height = 64;
     const width = (logo.width / logo.height) * height;
-    ctx.drawImage(logo, 96, 96, width, height);
+    ctx.drawImage(logo, 96, L.logoTop, width, height);
   } catch {
     // If the logo fails to load, the card still works — draw a dot.
     ctx.fillStyle = ACCENT;
     ctx.beginPath();
-    ctx.arc(120, 132, 12, 0, Math.PI * 2);
+    ctx.arc(120, L.logoTop + 36, 12, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -390,21 +563,6 @@ async function drawLogo(ctx: CanvasRenderingContext2D) {
  * Order is deliberate — what you did, then how much, then the specific
  * work, then the line. The quote sits last because it's the part
  * someone else reads; everything above it is the proof that earns it.
- */
-/**
- * The card body.
- *
- * Laid out from a running Y cursor rather than fixed coordinates,
- * because the content genuinely varies: a strength session lists
- * exercises, a walk doesn't.
- *
- * VERTICAL ADVANCES MUST EXCEED THE FONT SIZE THAT FOLLOWS. Canvas
- * draws from the baseline, so a 140px number placed 100px below the
- * previous baseline will overlap it by roughly the cap height. Each
- * step below is sized against the type it precedes.
- */
-/**
- * The card body.
  *
  * TWO RULES LEARNED THE HARD WAY:
  *
@@ -416,14 +574,22 @@ async function drawLogo(ctx: CanvasRenderingContext2D) {
  *    fit above it — not the reverse. An earlier version clamped the
  *    quote upward when the list was long, which pushed it straight
  *    through the exercises.
+ *
+ * Coordinates below are the square card's. `L.bodyTop` translates the
+ * whole block for the story format; see `layoutFor`.
  */
-function drawContent(ctx: CanvasRenderingContext2D, data: ShareCardData) {
+function drawContent(
+  ctx: CanvasRenderingContext2D,
+  L: Layout,
+  data: ShareCardData,
+) {
   const { workout, streakWeeks } = data;
   const LEFT = 96;
-  const RIGHT = SIZE - 96;
+  const RIGHT = L.width - 96;
   const WIDTH = RIGHT - LEFT;
+  const TOP = L.bodyTop;
 
-  let y = 240;
+  let y = TOP + 240;
 
   // Eyebrow
   ctx.fillStyle = ACCENT;
@@ -508,7 +674,7 @@ function drawContent(ctx: CanvasRenderingContext2D, data: ShareCardData) {
 
   // ── The line ──────────────────────────────────────────────────────
   // Fixed position, chosen so the bounded list above always clears it.
-  const quoteTop = rows.length > 0 ? 806 : 748;
+  const quoteTop = TOP + (rows.length > 0 ? 806 : 748);
 
   ctx.strokeStyle = ACCENT;
   ctx.lineWidth = 4;
@@ -563,14 +729,14 @@ function truncate(
   return `${cut.trim()}…`;
 }
 
-function drawFooter(ctx: CanvasRenderingContext2D) {
-  const y = SIZE - 140;
+function drawFooter(ctx: CanvasRenderingContext2D, L: Layout) {
+  const y = L.footerY;
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(96, y - 52);
-  ctx.lineTo(SIZE - 96, y - 52);
+  ctx.lineTo(L.width - 96, y - 52);
   ctx.stroke();
 
   // The lockup at the top already carries the name, so the footer
@@ -584,7 +750,7 @@ function drawFooter(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = ACCENT;
   ctx.font = `500 34px ${monoStack()}`;
   const width = ctx.measureText(SHARE_DOMAIN).width;
-  ctx.fillText(SHARE_DOMAIN, SIZE - 96 - width, y + 14);
+  ctx.fillText(SHARE_DOMAIN, L.width - 96 - width, y + 14);
 }
 
 /**
@@ -592,18 +758,29 @@ function drawFooter(ctx: CanvasRenderingContext2D) {
  *
  * `navigator.share` with files works on iOS Safari and Android
  * Chrome — the platforms where people actually post to social. Desktop
- * support is patchy, so the fallback saves the PNG and the user posts
+ * support is patchy, so the fallback saves the image and the user posts
  * it themselves.
+ *
+ * ── THE TEXT MAY NOT TRAVEL ─────────────────────────────────────────
+ * `shareData.text` carries the URL. Several targets — WhatsApp among
+ * them — drop `text` when `files` is present, and the spec permits it:
+ * a target is free to use any subset of the share data. So the URL on
+ * the card itself is the only delivery mechanism we control, which is
+ * why the footer gives it a full line of lime type rather than a
+ * tagline. The `text` is a bonus where it survives, never the plan.
  */
 export async function shareCard(
   blob: Blob,
   workout: WorkoutEntry,
+  format: ShareFormat = DEFAULT_SHARE_FORMAT,
 ): Promise<"shared" | "downloaded" | "cancelled"> {
   // Derived from the blob rather than assumed: `renderShareCard`
   // switches to JPEG when a photo is attached, and a .png named file
   // carrying JPEG bytes confuses enough share targets to matter.
   const extension = blob.type === "image/jpeg" ? "jpg" : "png";
-  const filename = `adimfit-${workout.date}.${extension}`;
+  // The format is in the name so a user who downloads both on desktop
+  // gets two files rather than one overwriting the other.
+  const filename = `adimfit-${workout.date}-${format}.${extension}`;
   const file = new File([blob], filename, {
     type: blob.type || "image/png",
   });
@@ -611,8 +788,9 @@ export async function shareCard(
   const shareData: ShareData = {
     files: [file],
     title: "AdimFit",
-    // Some targets (WhatsApp, X) show this text alongside the image,
-    // so the URL travels even when the picture is all people look at.
+    // Some targets (X, Telegram) show this text alongside the image, so
+    // the URL travels even when the picture is all people look at.
+    // Others discard it — see the note above.
     text: `${workout.durationMin} minutes of ${activityLabel(
       workout.activity,
     ).toLowerCase()}. Logged with AdimFit — https://${SHARE_DOMAIN}`,
