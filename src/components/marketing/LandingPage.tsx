@@ -13,8 +13,9 @@ import { FeatureSection } from "@/components/marketing/FeatureSection";
 import { ConversionCard } from "@/components/marketing/ConversionCard";
 import { LandingAnalytics } from "@/components/marketing/LandingAnalytics";
 import { FAQS, FaqSection } from "@/components/marketing/FaqSection";
-import { socialProfileUrls } from "@/lib/social";
+import { entityUrls } from "@/lib/social";
 import { SocialLinks } from "@/components/marketing/SocialLinks";
+import { ListingLinks } from "@/components/marketing/ListingLinks";
 
 /**
  * ── THE FRONT DOOR ──────────────────────────────────────────────────
@@ -139,11 +140,14 @@ function StructuredData() {
         logo: absoluteUrl("/logo-horizontal.png"),
         description:
           "AdimFit builds personalised training from a person's own logged sessions. Available worldwide as a web app.",
-        // The profiles and this site are one entity. For a domain with
-        // no search history, this is one of the few entity signals
-        // available, and it is what lets a knowledge graph connect the
-        // brand rather than treat the name as a loose string.
-        sameAs: socialProfileUrls(),
+        // The profiles, the third-party listings and this site are one
+        // entity. For a domain with no search history, this is one of
+        // the few entity signals available, and it is what lets a
+        // knowledge graph connect the brand rather than treat the name
+        // as a loose string. The Product Hunt URL carries more weight
+        // here than any of the social profiles, because Product Hunt is
+        // already a node in the graph this is trying to attach to.
+        sameAs: entityUrls(),
       },
       {
         "@type": "SoftwareApplication",
@@ -576,7 +580,10 @@ function Footer() {
             </Link>
           </nav>
 
-          <SocialLinks className="-ml-2.5" />
+          <div className="space-y-4">
+            <SocialLinks className="-ml-2.5" />
+            <ListingLinks />
+          </div>
         </div>
 
         <p className="max-w-md text-[12px] leading-relaxed text-ink-muted">

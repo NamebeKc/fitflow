@@ -83,3 +83,67 @@ export const SOCIAL_PROFILES: SocialProfile[] = [
 export function socialProfileUrls(): string[] {
   return SOCIAL_PROFILES.map((profile) => profile.href);
 }
+
+/**
+ * ── THIRD-PARTY LISTINGS ────────────────────────────────────────────
+ * Pages on other people's sites that are *about* AdimFit, as opposed
+ * to profiles AdimFit posts from. Product Hunt today; G2 and Capterra
+ * when the directory plan reaches them.
+ *
+ * WHY THESE ARE NOT IN `SOCIAL_PROFILES`. Two reasons, and both show
+ * up in the markup. The footer icon row is ordered by where the
+ * audience is and carries `rel="me"` — the convention for "this
+ * profile is the same person as this site". A Product Hunt product
+ * page is neither: nobody follows AdimFit there, and `rel="me"` would
+ * be a claim about a page AdimFit does not author. It is a listing,
+ * and it reads as one.
+ *
+ * WHY THEY STILL BELONG IN `sameAs`. `sameAs` is not a list of
+ * accounts, it is a list of URLs that denote the same entity, and a
+ * Product Hunt product page denotes this product. For a domain with no
+ * search history this is worth more than a social profile, because
+ * Product Hunt is already a recognised node in the graph the schema is
+ * trying to attach to. `entityUrls()` is what the Organization node
+ * should use.
+ *
+ * NO ICON PATH HERE, unlike `SocialProfile`. The marks are drawn as
+ * explicit SVG shapes in `ListingLinks` rather than stored as path
+ * data, because a single wrong winding direction in a hand-copied
+ * path fills the whole circle and there is no way to see that from
+ * the source. When a second listing lands, that is the moment to
+ * decide whether path data earns its place — not before.
+ */
+export interface ProductListing {
+  id: "producthunt";
+  /** Accessible name. Contains `name`, so WCAG 2.5.3 holds. */
+  label: string;
+  /** The visible text in the pill. */
+  name: string;
+  href: string;
+}
+
+export const PRODUCT_LISTINGS: ProductListing[] = [
+  {
+    id: "producthunt",
+    label: "AdimFit on Product Hunt",
+    name: "Product Hunt",
+    // Canonical product URL. The `embed=true` and `utm_source=embed`
+    // parameters on the copied embed snippet tell Product Hunt the
+    // click came from their own iframe widget, which this is not.
+    href: "https://www.producthunt.com/products/adimfit",
+  },
+];
+
+/**
+ * Every URL that denotes this entity — profiles plus listings.
+ *
+ * Derived rather than duplicated, for the same reason
+ * `socialProfileUrls` is: two files disagreeing about one string has
+ * already cost this project a production outage once.
+ */
+export function entityUrls(): string[] {
+  return [
+    ...socialProfileUrls(),
+    ...PRODUCT_LISTINGS.map((listing) => listing.href),
+  ];
+}
