@@ -55,9 +55,29 @@ const PHOTO_BAND = 600;
  * KEEP IN SYNC WITH globals.css .dark BY HAND. There is no import
  * that can do it for you, and a drift here shows up as a card that
  * is subtly the wrong brand.
+ *
+ * THAT DRIFT HAPPENED. The warning above was written before the brand
+ * moved from indigo to lime, and then the move happened without
+ * anyone reading it: the Phase 1 codemod rewrote Tailwind class
+ * names, and these are canvas `fillStyle` strings in TypeScript, so
+ * nothing touched them. For three weeks every shared card carried a
+ * lime logo above indigo numerals — the one artefact of this product
+ * that strangers see, and the only one wearing the old brand. Caught
+ * on 14 October by looking at a screenshot, which is the only way it
+ * could have been caught.
+ *
+ * The lesson is not "remember harder". It is that a codemod over
+ * class names cannot see colour that is spelled as a string, so any
+ * renaming sweep has to grep for hex literals separately.
+ *
+ * ACCENT is `--lime` itself rather than `--moss`, because the theme
+ * inverts here: on paper, lime fills and moss marks; on near-black,
+ * lime IS the mark at 16.14:1 and needs no help. Dark-theme moss
+ * (#ABCE4C) would also pass at 10.52:1 but reads as a muted olive
+ * next to the logo, which is pure lime.
  */
 const PRESS = "#13100C";
-const ACCENT = "#80A5E7";
+const ACCENT = "#CCFF00";
 const INK = "#EEEBE5";
 
 export interface ShareCardData {
