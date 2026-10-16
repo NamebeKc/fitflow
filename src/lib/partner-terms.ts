@@ -110,6 +110,43 @@ export function shareExample(planId: PlanId): {
 }
 
 /**
+ * ── LIFETIME PAYS THE SAME 30%, CONFIRMED 16 OCTOBER 2026 ───────────
+ * Recorded because the number is large enough that a future reader
+ * will assume it is a bug: ₦149,000 × 30% = ₦44,700 to the trainer,
+ * out of a single payment that never recurs.
+ *
+ * Nothing in the code excludes it — `shareOf` applies the percentage
+ * to whatever was charged — so this comment is the decision, not the
+ * mechanism. It was taken knowingly. Two consequences were on the
+ * table when it was:
+ *
+ * 1. THE SHARE COSTS ABOUT A YEAR OF A LIFETIME USER'S RUNWAY. At the
+ *    PRD's $2.00–2.50/month COGS estimate (₦3,100–3,875 at ₦1,550/$),
+ *    ₦149,000 covers 38–48 months of serving that user. After the
+ *    share it covers 27–34. Still years, and a lifetime user who
+ *    stops opening the app costs nothing at all — but it is a real
+ *    trade of margin for acquisition and it should be read as one.
+ *
+ * 2. THE INCENTIVE POINTS AT THE WRONG PLAN. A flat percentage pays a
+ *    trainer 3× more for a lifetime sale (₦44,700) than an annual one
+ *    (₦14,970), while AdimFit's own three-year revenue is LOWER on
+ *    lifetime — ₦104,300 against ₦134,730 — and the gap widens every
+ *    year after that. The channel's incentive and the company's
+ *    interest diverge, and the trainer's is the stronger signal.
+ *
+ *    The lever if that shows up in the data is a per-interval
+ *    percentage rather than one number, with lifetime lower. Until
+ *    then the mitigation is editorial: /trainers leads on the annual
+ *    figure and does not advertise the lifetime one.
+ *
+ * BOTH FIGURES ABOVE REST ON A STALE ESTIMATE. The $2.00–2.50 COGS
+ * comes from PRD §6, written when the Nigerian price was ₦3,500/month;
+ * it is now ₦7,900. `usageDaily` and `src/lib/ops/cost.ts` have been
+ * recording real per-user AI cost since the ops dashboard shipped, and
+ * that is the number to re-run this against. Most accounts never log a
+ * workout, so the true average is probably well below the estimate —
+ * which would make both consequences milder than stated here.
+ *
  * ── THE PAYOUT FLOOR ────────────────────────────────────────────────
  * A balance is transferred only once it reaches this. Below it, the
  * money is still the partner's and still shown as owed — it simply
