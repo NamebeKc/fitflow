@@ -1,5 +1,9 @@
 // src/lib/partner-terms.ts
-import { PLANS, type PlanId } from "@/lib/plan-catalogue";
+import {
+  PLANS,
+  type PlanId,
+  type PlanInterval,
+} from "@/lib/plan-catalogue";
 
 /**
  * ── THE PUBLISHED SELF-SERVE TERMS ──────────────────────────────────
@@ -41,9 +45,99 @@ import { PLANS, type PlanId } from "@/lib/plan-catalogue";
 
 export type PartnerCurrency = "NGN" | "USD";
 
+/**
+ * ── THE SHARE, BY PLAN INTERVAL ─────────────────────────────────────
+ * One flat percentage was the first design and it paid most on the
+ * plan with the worst margin. Annual is ₦49,900 against ₦94,800 for
+ * twelve monthly payments — a 47% discount, which leaves it on a thin
+ * gross margin — so 30% of annual REVENUE was a large multiple of
+ * annual gross PROFIT, while 30% of a monthly payment was a rounding
+ * error against the margin on twelve of them.
+ *
+ * The rates below are set against margin instead of price:
+ *
+ *   monthly    30%  →  ₦2,370   1.0x
+ *   quarterly  25%
+ *   annual     20%  →  ₦9,980   4.2x
+ *   lifetime   15%  →  ₦22,350  9.4x
+ *
+ * Annual stays over four times monthly, so a trainer still has every
+ * reason to argue for it. Lifetime stops being three times annual —
+ * it is still the largest single cheque, but it no longer steers the
+ * channel at the plan where AdimFit's three-year revenue is LOWER
+ * (₦104,300 against ₦134,730).
+ *
+ * WEEKLY IS DELIBERATELY ABSENT and falls back to the monthly rate.
+ * A weekly subscriber is not a referral worth pricing separately, and
+ * weekly USD is retired anyway.
+ *
+ * THESE DEPEND ON A NUMBER NOBODY HAS READ. At ₦3,500/user/month the
+ * most annual can bear is about 8%, and at 8% no trainer signs up.
+ * At ₦2,000 it bears 26%. The real figure is in `usageDaily` and
+ * `src/lib/ops/cost.ts` — see claude/adimfit-referral-economics.md.
+ * Until it is read, 20% is a judgement, not a calculation.
+ */
+const SHARE_BY_INTERVAL: Record<PlanInterval, number> = {
+  weekly: 30,
+  monthly: 30,
+  quarterly: 25,
+  yearly: 20,
+  lifetime: 15,
+};
+
+/** Kept as the headline rate: what a monthly referral pays. */
 export const PARTNER_SHARE_PERCENT = (() => {
   const raw = Number(process.env.PARTNER_SHARE_PERCENT);
   return Number.isFinite(raw) && raw > 0 && raw <= 100 ? raw : 30;
+})();
+
+/**
+ * The published range, derived from the table rather than written
+ * out — so a rate change cannot leave a dashboard quoting the old
+ * band. Computed over SELLABLE plans only: `weekly` is in the table
+ * as a fallback, not as an offer.
+ */
+export const SHARE_BAND_DISPLAY = (() => {
+  const rates = [
+    SHARE_BY_INTERVAL.lifetime,
+    SHARE_BY_INTERVAL.yearly,
+    SHARE_BY_INTERVAL.monthly,
+  ];
+  const low = Math.min(...rates);
+  const high = Math.max(...rates);
+  return low === high ? `${high}%` : `${low}–${high}%`;
+})();
+
+/**
+ * The rate for a given plan. Falls back to the monthly rate for an
+ * interval nobody has priced, which is the conservative direction:
+ * a new interval pays the SMALL-plan rate until someone decides
+ * otherwise, rather than silently paying the largest.
+ */
+export function sharePercentFor(planId: PlanId): number {
+  return SHARE_BY_INTERVAL[PLANS[planId].interval] ?? PARTNER_SHARE_PERCENT;
+}
+
+/**
+ * ── WHEN THE SHARE IS EARNED ────────────────────────────────────────
+ * Thirty days after the first payment clears, not at checkout.
+ *
+ * Three things this fixes, in order of how much they cost:
+ *
+ * 1. THE REFUND GUARANTEE STOPPED LEAKING. A client could subscribe,
+ *    accrue a bounty, and ask for their money back inside the 7-day
+ *    guarantee — and the obligation was already on the books.
+ * 2. CHARGEBACKS STOPPED BEING FREE. This is the one fraud vector
+ *    self-serve partner signup actually opened: pay, collect, reverse.
+ * 3. WE ONLY PAY FOR CLIENTS WHO STAY. 60% of accounts never log a
+ *    single workout; this is not a small filter.
+ *
+ * To the trainer it is one sentence — "you're paid once your client's
+ * first month is complete" — which reads as fair rather than withheld.
+ */
+export const PARTNER_QUALIFY_DAYS = (() => {
+  const raw = Number(process.env.PARTNER_QUALIFY_DAYS);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 30;
 })();
 
 /**
@@ -96,12 +190,15 @@ export function shareExample(planId: PlanId): {
   plan: string;
   price: string;
   earns: string;
+  percent: number;
 } {
   const plan = PLANS[planId];
-  const earned = shareOf(plan.amount, plan.currency);
+  const percent = sharePercentFor(planId);
+  const earned = shareOf(plan.amount, plan.currency, percent);
   return {
     plan: plan.label,
     price: plan.display,
+    percent,
     earns:
       plan.currency === "NGN"
         ? `₦${earned.toLocaleString("en-NG")}`

@@ -29,6 +29,7 @@ interface Stats {
   currency: string;
   perConversion: number;
   sharePercent: number | null;
+  shareBand: string;
   payoutMinimum: number;
   capTotal: number | null;
 }
@@ -140,7 +141,7 @@ function PartnerDashboard() {
       </h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
         {stats.sharePercent !== null
-          ? `${stats.sharePercent}% of the first payment from each person who subscribes through your link.`
+          ? `${stats.shareBand} of the first payment from each person who subscribes through your link, depending on the plan they pick.`
           : `${money(stats.perConversion)} per person who subscribes through your link.`}
       </p>
 

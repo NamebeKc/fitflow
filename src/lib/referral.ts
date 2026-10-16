@@ -2,7 +2,13 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { getAdminDb } from "@/lib/firebase-admin";
-import { shareOf, type PartnerCurrency } from "@/lib/partner-terms";
+import {
+  PARTNER_QUALIFY_DAYS,
+  shareOf,
+  sharePercentFor,
+  type PartnerCurrency,
+} from "@/lib/partner-terms";
+import type { PlanId } from "@/lib/plan-catalogue";
 
 /**
  * ── THE AFFILIATE LEDGER ────────────────────────────────────────────
@@ -47,13 +53,106 @@ export type ReferralResult =
     };
 
 /**
- * Call from the billing verify route, beside the existing
- * `trial_converted` event. Safe to call repeatedly.
+ * ── THE WAITING ROOM ────────────────────────────────────────────────
+ * Called from the billing verify route the moment a payment clears.
+ * Writes an INTENT, not an accrual: `referralPending/{slug}__{uid}`,
+ * eligible `PARTNER_QUALIFY_DAYS` later.
+ *
+ * WHY THE FACTS ARE FROZEN HERE RATHER THAN RE-READ AT SWEEP TIME.
+ * The amount, the percentage and the plan are captured now, so a
+ * trainer is paid the rate that was published on the day their client
+ * subscribed. Re-deriving it thirty days later would let a rate
+ * change silently reprice deals already done, which is the kind of
+ * thing a partner notices once and never forgets.
+ *
+ * WHAT IS NOT FROZEN: whether the partner is still active, whether
+ * the cap still has room, and whether the client is still subscribed.
+ * Those are conditions of payment, and they are checked at sweep time.
+ *
+ * Idempotent on the document id, same as the ledger it feeds.
+ */
+export async function recordReferralPending(
+  uid: string,
+  txRef: string,
+  charge: { amount: number; currency: string },
+  planId: PlanId,
+): Promise<{
+  pending: boolean;
+  reason?: string;
+  /** Carried out so `trial_converted` can still name the partner. */
+  partnerSlug: string | null;
+  cohort: string | null;
+}> {
+  const db = getAdminDb();
+
+  try {
+    const attribution = await db.doc(`attributions/${uid}`).get();
+    if (!attribution.exists) {
+      return { pending: false, reason: "no_attribution", partnerSlug: null, cohort: null };
+    }
+
+    const slug: string | null = attribution.get("referralCode") ?? null;
+    const cohort: string | null = attribution.get("cohort") ?? null;
+    if (!slug) {
+      return { pending: false, reason: "no_attribution", partnerSlug: null, cohort };
+    }
+
+    const expiresAt: Timestamp | null =
+      attribution.get("attributionExpiresAt") ?? null;
+    if (expiresAt && expiresAt.toMillis() < Date.now()) {
+      return { pending: false, reason: "expired", partnerSlug: slug, cohort };
+    }
+
+    const eligibleAt = new Date(
+      Date.now() + PARTNER_QUALIFY_DAYS * 24 * 60 * 60 * 1000,
+    );
+
+    await db.doc(`referralPending/${slug}__${uid}`).create({
+      partnerSlug: slug,
+      uid,
+      txRef,
+      planId,
+      chargeAmount: charge.amount,
+      chargeCurrency: charge.currency,
+      // Frozen at purchase — see above.
+      percent: sharePercentFor(planId),
+      cohort,
+      status: "waiting",
+      eligibleAt: Timestamp.fromDate(eligibleAt),
+      createdAt: Timestamp.now(),
+      resolvedAt: null,
+      reason: null,
+    });
+
+    return { pending: true, partnerSlug: slug, cohort };
+  } catch {
+    /*
+     * Already pending, already accrued, or Firestore is unhappy.
+     * Either way this must never fail the payment it accompanies: the
+     * customer has paid, and a missing bounty is a support ticket
+     * where a 500 would read to them as a failed transaction.
+     */
+    return {
+      pending: false,
+      reason: "duplicate_or_error",
+      partnerSlug: null,
+      cohort: null,
+    };
+  }
+}
+
+/**
+ * Turn a qualified pending record into a bounty.
+ *
+ * Called by the sweep, not by the payment path. Everything about
+ * whether the money is OWED is decided here; everything about how
+ * MUCH of it was decided when the client paid.
  */
 export async function recordReferralConversion(
   uid: string,
   txRef: string,
   charge: { amount: number; currency: string },
+  frozenPercent?: number,
 ): Promise<ReferralResult> {
   const db = getAdminDb();
 
@@ -98,7 +197,13 @@ export async function recordReferralConversion(
        * does not change because ours did.
        */
       const currency: string = partner.get("terms.currency");
-      const percent: number | undefined = partner.get("terms.percent");
+      /*
+       * The rate published when the client paid beats the partner's
+       * current terms, so changing the published rate never reprices
+       * a deal already done.
+       */
+      const percent: number | undefined =
+        frozenPercent ?? partner.get("terms.percent");
       const flat: number | undefined = partner.get("terms.amount");
 
       let amount: number;

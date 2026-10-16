@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { track } from "@/lib/analytics";
 import {
-  PARTNER_SHARE_PERCENT,
+  PARTNER_QUALIFY_DAYS,
+  SHARE_BAND_DISPLAY,
   shareExample,
   type PartnerCurrency,
 } from "@/lib/partner-terms";
@@ -319,9 +320,10 @@ export function PartnerApplyForm() {
       </Button>
 
       <p className="text-center text-[12px] leading-relaxed text-ink-muted">
-        {PARTNER_SHARE_PERCENT}% of the first payment, once per client. Your
-        link works immediately; payouts are reviewed before the first
-        transfer and sent monthly.
+        {SHARE_BAND_DISPLAY} of the first payment depending on the plan, once
+        per client, confirmed after {PARTNER_QUALIFY_DAYS} days. Your link
+        works immediately; payouts are reviewed before the first transfer and
+        sent monthly.
       </p>
     </form>
   );

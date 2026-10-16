@@ -119,6 +119,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Bounties waiting out the qualifying period. Same reasoning as
+    // referralEvents: these decide who gets paid, and a field a user
+    // can write is a field a user can forge.
+    match /referralPending/{pendingId} {
+      allow read, write: if false;
+    }
+
     match /payouts/{payoutId} {
       allow read, write: if false;
     }

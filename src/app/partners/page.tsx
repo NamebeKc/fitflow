@@ -298,7 +298,7 @@ function Dashboard({
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
             {stats.sharePercent !== null
-              ? `${stats.sharePercent}% of each client's first payment.`
+              ? `${stats.shareBand} of each client's first payment, by plan — the longer the plan, the more it pays.`
               : `${money(stats.perConversion)} per subscriber.`}
             {stats.amountDue > 0 && stats.amountDue < stats.payoutMinimum
               ? ` Paid out once your balance reaches ${money(

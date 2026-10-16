@@ -1,7 +1,10 @@
 // src/lib/partner-stats.ts
 import type { DocumentSnapshot } from "firebase-admin/firestore";
 
-import { PARTNER_PAYOUT_MINIMUM } from "@/lib/partner-terms";
+import {
+  PARTNER_PAYOUT_MINIMUM,
+  SHARE_BAND_DISPLAY,
+} from "@/lib/partner-terms";
 
 /**
  * The only shape a partner ever sees.
@@ -51,6 +54,15 @@ export interface PartnerStats {
    * of number that ends a partnership on day one.
    */
   sharePercent: number | null;
+  /**
+   * The published range across sellable plans, e.g. "15–30%".
+   *
+   * A single percentage stopped being true when the rate started
+   * depending on the plan: a dashboard saying "30%" to a partner
+   * whose client took the annual plan at 20% is a dispute waiting to
+   * happen. Derived in `partner-terms` from the rate table itself.
+   */
+  shareBand: string;
   /**
    * The balance a partner must reach before a transfer is sent.
    * Below it the money is still theirs and still counted in
@@ -103,6 +115,7 @@ export function buildPartnerStats(
       typeof terms.percent === "number" && terms.percent > 0
         ? terms.percent
         : null,
+    shareBand: SHARE_BAND_DISPLAY,
     payoutMinimum:
       PARTNER_PAYOUT_MINIMUM[
         ((terms.currency as string) === "USD" ? "USD" : "NGN")

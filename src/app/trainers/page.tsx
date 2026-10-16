@@ -9,10 +9,11 @@ import {
   formatPartnerMoney,
   PARTNER_ATTRIBUTION_DAYS,
   PARTNER_PAYOUT_MINIMUM,
-  PARTNER_SHARE_PERCENT,
+  PARTNER_QUALIFY_DAYS,
+  SHARE_BAND_DISPLAY,
   shareExample,
 } from "@/lib/partner-terms";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { GUARANTEE_DAYS, PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
 import { OG_IMAGE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -48,7 +49,7 @@ import { OG_IMAGE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
  */
 
 const TITLE = "AdimFit for trainers — earn when your clients subscribe";
-const DESCRIPTION = `Refer clients to AdimFit and earn ${PARTNER_SHARE_PERCENT}% of what they pay. Free to join, your link works immediately, and you can see every signup it brings.`;
+const DESCRIPTION = `Refer clients to AdimFit and earn ${SHARE_BAND_DISPLAY} of what they pay. Free to join, your link works immediately, and you can see every signup it brings.`;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -134,9 +135,9 @@ export default function TrainersPage() {
                 client logs and adapts to their real week. You refer them. We
                 keep them on track. You earn{" "}
                 <span className="text-ink">
-                  {PARTNER_SHARE_PERCENT}% of what they pay
+                  {SHARE_BAND_DISPLAY} of what they pay
                 </span>
-                .
+                , and the longer the plan they pick, the more it pays.
               </p>
 
               {/*
@@ -161,8 +162,9 @@ export default function TrainersPage() {
               <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink-muted">
                 One payment per client, on their first subscription — not a
                 monthly share. Which is why it is worth talking them onto the
-                annual plan: it pays you more than six times the monthly
-                conversion.
+                annual plan: it pays over four times the monthly conversion.
+                Confirmed once your client has been subscribed{" "}
+                {PARTNER_QUALIFY_DAYS} days.
               </p>
 
               <ul className="mt-10 space-y-7">
@@ -232,11 +234,11 @@ export default function TrainersPage() {
                 {
                   step: "03",
                   title: "They subscribe, you earn",
-                  body: `${PARTNER_SHARE_PERCENT}% of their first payment — ${annual.earns} on the annual plan, ${monthly.earns} on monthly. Once per client.`,
+                  body: `${annual.percent}% of an annual first payment (${annual.earns}) or ${monthly.percent}% of a monthly one (${monthly.earns}). Once per client.`,
                 },
                 {
                   step: "04",
-                  title: "Paid monthly",
+                  title: `Confirmed at ${PARTNER_QUALIFY_DAYS} days`,
                   body: `Your dashboard shows views, signups, conversions and what you are owed. Transfers go out monthly once your balance reaches ${formatPartnerMoney(
                     PARTNER_PAYOUT_MINIMUM.NGN,
                     "NGN",
@@ -271,6 +273,16 @@ export default function TrainersPage() {
                   <span className="text-ink">It is one payment per client</span>
                   , on their first subscription. If they renew next year, that
                   renewal does not pay again.
+                </li>
+                <li>
+                  <span className="text-ink">
+                    It is confirmed after {PARTNER_QUALIFY_DAYS} days, not at
+                    checkout.
+                  </span>{" "}
+                  Your client has a {GUARANTEE_DAYS}-day money-back window, so
+                  a share paid the moment they subscribe is a share that can
+                  be refunded out from under you. Waiting a month means what
+                  lands in your dashboard is yours.
                 </li>
                 <li>
                   <span className="text-ink">
