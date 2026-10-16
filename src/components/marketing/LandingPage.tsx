@@ -590,6 +590,25 @@ function Footer() {
             >
               Guides
             </Link>
+            {/*
+              FOR TRAINERS LIVES IN THE FOOTER, NOT THE NAV.
+              It is a different audience from everyone else on this
+              page, and a second call to action beside "Sign in"
+              competes with the one the page exists for. The footer is
+              where someone who came looking for it will look, and
+              every other route to it — a direct link, search, the
+              sitemap — bypasses this page entirely.
+
+              It is here at all because without it the page was an
+              orphan: built, in the sitemap, and linked from nowhere a
+              person could click.
+            */}
+            <Link
+              href="/trainers"
+              className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+            >
+              For trainers
+            </Link>
             <Link
               href="/research"
               className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"

@@ -170,6 +170,9 @@ export default function PricingPage() {
             {[
               { href: "/", label: "Home" },
               { href: "/guides", label: "Guides" },
+              // A trainer checking what their client would pay is
+              // precisely the person who should find the programme.
+              { href: "/trainers", label: "For trainers" },
               { href: "/privacy", label: "Privacy" },
               { href: "/terms", label: "Terms" },
             ].map((link) => (
