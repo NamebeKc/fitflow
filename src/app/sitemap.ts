@@ -2,6 +2,7 @@
 import type { MetadataRoute } from "next";
 
 import { GUIDES } from "@/content/guides";
+import { USE_CASES } from "@/content/use-cases";
 import { absoluteUrl } from "@/lib/site";
 
 /**
@@ -38,6 +39,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // the moment it is added and cannot be forgotten here.
     ...GUIDES.map((entry) => ({
       url: absoluteUrl(`/guides/${entry.slug}`),
+      lastModified: new Date(`${entry.modified}T00:00:00Z`),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
+    {
+      url: absoluteUrl("/for"),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    // Generated from the registry for the same reason the guides are:
+    // a use-case page cannot ship and be forgotten here.
+    ...USE_CASES.map((entry) => ({
+      url: absoluteUrl(`/for/${entry.slug}`),
       lastModified: new Date(`${entry.modified}T00:00:00Z`),
       changeFrequency: "monthly" as const,
       priority: 0.8,
