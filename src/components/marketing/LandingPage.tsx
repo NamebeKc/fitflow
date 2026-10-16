@@ -124,7 +124,11 @@ function StructuredData() {
       name: `${plan.label} — ${plan.currency}`,
       price: plan.amount.toString(),
       priceCurrency: plan.currency,
-      url: absoluteUrl("/#pricing"),
+      // The dedicated page, not the anchor on this one. An
+      // assistant asked what AdimFit costs follows this URL, and
+      // an anchor halfway down the homepage is a worse answer than
+      // a page whose whole subject is the question.
+      url: absoluteUrl("/pricing"),
       availability: "https://schema.org/InStock",
     };
   };
@@ -219,6 +223,18 @@ function NavBar() {
           className="hidden text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss sm:block"
         >
           Guides
+        </Link>
+        {/* Pricing earned a nav slot the moment it became a page:
+            it is the highest-intent query a subscription product has,
+            and a link from every view of the homepage is the cheapest
+            ranking signal available for it. Unlike Guides it is NOT
+            hidden on small screens — most of this audience is on a
+            phone, and the price is what they came to check. */}
+        <Link
+          href="/pricing"
+          className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+        >
+          Pricing
         </Link>
         <a
           href="#auth"
@@ -524,6 +540,20 @@ function PricingBand() {
 
               <p className="mt-3 text-center text-[12px] text-ink-muted">
                 {TRIAL_DAYS}-day free trial · No card required
+              </p>
+
+              {/*
+                This band shows two of eight live plans. Someone
+                weighing weekly against lifetime used to have nowhere
+                to go but the paywall, which is behind a signup.
+              */}
+              <p className="mt-3 text-center text-[12px]">
+                <Link
+                  href="/pricing"
+                  className="text-moss underline underline-offset-4 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+                >
+                  See all plans and Naira prices
+                </Link>
               </p>
             </div>
           </div>

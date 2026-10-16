@@ -85,6 +85,8 @@ export type AnalyticsEvent =
   | "subscription_cancel_abandoned"
   // ── Referral, Phase 4 (Channel A test) ───────────────────────────
   | "referral_link_clicked"
+
+  | "pricing_currency_switched"
   // ── Reminders ────────────────────────────────────────────────────
   | "reminder_prompt_shown"
   | "reminder_prompt_dismissed"
