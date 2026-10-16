@@ -6,7 +6,9 @@ import { Check } from "lucide-react";
 
 import { PartnerApplyForm } from "@/components/partners/PartnerApplyForm";
 import {
+  formatPartnerMoney,
   PARTNER_ATTRIBUTION_DAYS,
+  PARTNER_PAYOUT_MINIMUM,
   PARTNER_SHARE_PERCENT,
   shareExample,
 } from "@/lib/partner-terms";
@@ -235,7 +237,10 @@ export default function TrainersPage() {
                 {
                   step: "04",
                   title: "Paid monthly",
-                  body: "Your dashboard shows views, signups, conversions and what you are owed. Transfers go out monthly after a review.",
+                  body: `Your dashboard shows views, signups, conversions and what you are owed. Transfers go out monthly once your balance reaches ${formatPartnerMoney(
+                    PARTNER_PAYOUT_MINIMUM.NGN,
+                    "NGN",
+                  )}.`,
                 },
               ].map((item) => (
                 <li key={item.step}>
@@ -281,6 +286,18 @@ export default function TrainersPage() {
                   </span>{" "}
                   Pick naira if they pay {PLANS.monthly_ngn.display} a month,
                   dollars if they pay {PLANS.monthly_usd.display}.
+                </li>
+                <li>
+                  <span className="text-ink">
+                    There is a minimum before we transfer
+                  </span>{" "}
+                  — {formatPartnerMoney(PARTNER_PAYOUT_MINIMUM.NGN, "NGN")} or{" "}
+                  {formatPartnerMoney(PARTNER_PAYOUT_MINIMUM.USD, "USD")},
+                  because a bank transfer costs about the same whatever it
+                  carries and sending ₦2,000 loses money for both of us. One
+                  annual client clears the naira minimum on its own. Nothing
+                  expires: anything under it rolls into the next month, and
+                  you can always ask us to send it.
                 </li>
               </ul>
             </div>

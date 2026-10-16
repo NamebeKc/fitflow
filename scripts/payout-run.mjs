@@ -17,6 +17,7 @@
  *   node scripts/payout-run.mjs --dry-run      ← look first, always
  *   node scripts/payout-run.mjs
  *   node scripts/payout-run.mjs --settle <payoutId> <transferRef>
+ *   node scripts/payout-run.mjs --ignore-minimum   ← pay small balances
  *
  * Run the dry run first. It is the only cheap moment to notice that a
  * partner's numbers look wrong.
@@ -78,7 +79,25 @@ const money = (amount, currency) =>
 
 /* ── The run ──────────────────────────────────────────────────────── */
 
-async function run({ dryRun, periodEnd }) {
+/*
+ * ── THE PAYOUT FLOOR ────────────────────────────────────────────────
+ * Mirrors PARTNER_PAYOUT_MINIMUM in src/lib/partner-terms.ts, which
+ * is what /trainers publishes and what the partner dashboard shows.
+ *
+ * DUPLICATED HERE ON PURPOSE, and this is the one place in this
+ * repository where a second copy of a number is the right call: these
+ * scripts are plain .mjs run against a service-account key and cannot
+ * import from the TypeScript app without a build step. The guard is
+ * the env vars — set PARTNER_PAYOUT_MIN_NGN / _USD and both sides read
+ * the same value. The literals below are the fallback, and they must
+ * match partner-terms.ts.
+ */
+const PAYOUT_MINIMUM = {
+  NGN: Number(process.env.PARTNER_PAYOUT_MIN_NGN) || 10000,
+  USD: Number(process.env.PARTNER_PAYOUT_MIN_USD) || 50,
+};
+
+async function run({ dryRun, periodEnd, ignoreMinimum }) {
   const store = db();
 
   // Needs the composite index in firestore.indexes.json:
@@ -142,6 +161,29 @@ async function run({ dryRun, periodEnd }) {
     const mixed = events.some((e) => e.get("currency") !== currency);
     if (mixed) {
       console.error(`\n!! ${slug}: mixed currencies in one period — skipped.`);
+      continue;
+    }
+
+    /*
+     * BELOW THE FLOOR, IT ROLLS OVER.
+     *
+     * Every transfer costs roughly the same whatever it carries, so
+     * sending one monthly conversion — ₦2,370, or $2.39 — can lose a
+     * material fraction of itself in fees. The events are left
+     * `accrued`, so nothing is forfeited and nothing is lost: the
+     * balance simply appears in the next run, and the partner's
+     * dashboard goes on showing it as owed.
+     *
+     * --ignore-minimum sends it anyway, for the partner who has
+     * stopped referring and just wants their balance.
+     */
+    const floor = PAYOUT_MINIMUM[currency] ?? 0;
+    if (!ignoreMinimum && total < floor) {
+      console.error(
+        `\n   ${slug}: ${money(total, currency)} is below the ` +
+          `${money(floor, currency)} payout minimum — rolls over to the ` +
+          `next run. (--ignore-minimum to send it now.)`,
+      );
       continue;
     }
 
@@ -249,6 +291,7 @@ if (args[0] === "--settle") {
 } else {
   await run({
     dryRun: args.includes("--dry-run"),
+    ignoreMinimum: args.includes("--ignore-minimum"),
     periodEnd: new Date(),
   });
 }

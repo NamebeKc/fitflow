@@ -143,6 +143,18 @@ const BASE_PLANS: Record<PlanId, Omit<PlanDetails, "saving" | "perWeek">> = {
   },
 
   /* ── International ────────────────────────────────────────────── */
+  /*
+   * RETIRED, OCTOBER 2026 — and not deleted, because anyone who
+   * bought it has `weekly_usd` written into their billing document
+   * and the renewal webhook rejects a plan that is not in PLANS.
+   *
+   * Dropped because $2.49 is below the floor where the economics
+   * work. It was also the one plan where the 30% partner share
+   * rounded to $0.74 — small enough that a trainer referring weekly
+   * subscribers earns less than the cost of paying them. The naira
+   * weekly plan stays: ₦2,500 is a real entry point in that market
+   * and its share is ₦750.
+   */
   weekly_usd: {
     id: "weekly_usd",
     label: "Weekly",
@@ -151,6 +163,7 @@ const BASE_PLANS: Record<PlanId, Omit<PlanDetails, "saving" | "perWeek">> = {
     interval: "weekly",
     display: "$2.49",
     cadence: "Billed every week",
+    retired: true,
   },
   monthly_usd: {
     id: "monthly_usd",
@@ -343,15 +356,22 @@ assertFoundingDiscount();
  * every call site — a retired plan should be impossible to select,
  * not merely unlikely.
  *
- * The weekly plan stays on this list even though almost nobody should
- * pick it. It is the price every saving badge is measured against, and
- * a discount measured against something a customer cannot actually buy
- * is a fabricated anchor. Weekly has to remain purchasable for "Save
- * 61%" to stay a true statement about two real prices.
+ * THE OLD COMMENT HERE WAS WRONG, and it nearly stopped a correct
+ * change. It said the weekly plan "is the price every saving badge is
+ * measured against", so weekly had to stay purchasable or "Save 61%"
+ * became a fabricated anchor. It is not: every badge is computed in
+ * `PLANS` against `STANDARD_PRICING` — the price each plan reverts to
+ * once the founding cohort fills — and `assertFoundingDiscount()`
+ * enforces that at module load. Weekly is not the anchor for
+ * anything. The reasoning was presumably true of an earlier version
+ * and survived the change that falsified it.
+ *
+ * So dropping `weekly_usd` costs no price claim. The naira weekly
+ * plan stays, because ₦2,500 is a real entry point in that market.
  */
 export const PAYWALL_PLANS: Record<"NGN" | "USD", PlanId[]> = {
   NGN: ["weekly_ngn", "monthly_ngn", "annual_ngn_2026", "lifetime_ngn"],
-  USD: ["weekly_usd", "monthly_usd", "annual_usd_2026", "lifetime_usd"],
+  USD: ["monthly_usd", "annual_usd_2026", "lifetime_usd"],
 };
 
 /** The plan pre-selected when the paywall opens. */

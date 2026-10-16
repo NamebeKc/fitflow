@@ -29,6 +29,7 @@ interface Stats {
   currency: string;
   perConversion: number;
   sharePercent: number | null;
+  payoutMinimum: number;
   capTotal: number | null;
 }
 
@@ -156,6 +157,20 @@ function PartnerDashboard() {
         />
         <Stat label="Earned" value={money(stats.accruedAmount)} accent />
       </div>
+
+      {/*
+        Why a small balance has not arrived. Without this a partner
+        reads a figure they are owed, waits a month, and concludes the
+        programme does not pay.
+      */}
+      {stats.amountDue > 0 && stats.amountDue < stats.payoutMinimum && (
+        <p className="mt-4 rounded-md border border-rule bg-paper-sunken px-3.5 py-3 text-[13px] leading-relaxed text-ink-muted">
+          Payouts go out once your balance reaches{" "}
+          {money(stats.payoutMinimum)} — transfer fees make anything
+          smaller cost more than it is worth to send. Nothing expires;
+          it rolls into the next run.
+        </p>
+      )}
 
       {stats.capTotal !== null && (
         <p className="mt-4 text-[13px] leading-relaxed text-ink-faint">

@@ -1,6 +1,8 @@
 // src/lib/partner-stats.ts
 import type { DocumentSnapshot } from "firebase-admin/firestore";
 
+import { PARTNER_PAYOUT_MINIMUM } from "@/lib/partner-terms";
+
 /**
  * The only shape a partner ever sees.
  *
@@ -49,6 +51,14 @@ export interface PartnerStats {
    * of number that ends a partnership on day one.
    */
   sharePercent: number | null;
+  /**
+   * The balance a partner must reach before a transfer is sent.
+   * Below it the money is still theirs and still counted in
+   * `amountDue` — it rolls into the next run. Shown so that a
+   * partner looking at a small balance understands why it has not
+   * arrived, rather than concluding it never will.
+   */
+  payoutMinimum: number;
   capTotal: number | null;
 }
 
@@ -93,6 +103,10 @@ export function buildPartnerStats(
       typeof terms.percent === "number" && terms.percent > 0
         ? terms.percent
         : null,
+    payoutMinimum:
+      PARTNER_PAYOUT_MINIMUM[
+        ((terms.currency as string) === "USD" ? "USD" : "NGN")
+      ],
     capTotal: cap?.totalAmount ?? null,
   };
 }

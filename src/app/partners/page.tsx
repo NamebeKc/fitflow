@@ -300,6 +300,11 @@ function Dashboard({
             {stats.sharePercent !== null
               ? `${stats.sharePercent}% of each client's first payment.`
               : `${money(stats.perConversion)} per subscriber.`}
+            {stats.amountDue > 0 && stats.amountDue < stats.payoutMinimum
+              ? ` Paid out once your balance reaches ${money(
+                  stats.payoutMinimum,
+                )} — it rolls over until then.`
+              : ""}
             {stats.amountPaid > 0 &&
               ` ${money(stats.amountPaid)} already paid out.`}
           </p>

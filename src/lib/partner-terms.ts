@@ -110,6 +110,55 @@ export function shareExample(planId: PlanId): {
 }
 
 /**
+ * ── THE PAYOUT FLOOR ────────────────────────────────────────────────
+ * A balance is transferred only once it reaches this. Below it, the
+ * money is still the partner's and still shown as owed — it simply
+ * rolls into the next run rather than being sent.
+ *
+ * WHY A FLOOR AT ALL. Every transfer costs something, and the cost
+ * does not scale with the amount. Sending a single monthly
+ * conversion — ₦2,370, or $2.39 — can cost a meaningful fraction of
+ * itself in fees, which is a payout that loses money for both sides:
+ * we pay the fee, and the partner receives a number that makes the
+ * programme look unserious.
+ *
+ * THE TWO NUMBERS ARE NOT A CONVERSION OF EACH OTHER, because the
+ * rails are not comparable. A naira transfer over NIBSS is tens of
+ * naira, so ₦10,000 keeps the fee under about half a percent and one
+ * annual conversion (₦14,970) clears it outright. An international
+ * dollar transfer costs several dollars however it is sent, so the
+ * floor has to be far higher in proportion: $50 is roughly three
+ * annual conversions.
+ *
+ * THESE ARE PUBLISHED ON /trainers AND SHOWN ON THE DASHBOARD. A
+ * floor a partner discovers at payout time reads as a withheld
+ * payment; one stated before they sign up is a term.
+ *
+ * NOT A FORFEIT. Nothing expires, nothing is kept. A partner who
+ * stops referring below the floor can ask, and `payout-run.mjs
+ * --ignore-minimum` sends it.
+ */
+export const PARTNER_PAYOUT_MINIMUM: Record<PartnerCurrency, number> = {
+  NGN: (() => {
+    const raw = Number(process.env.PARTNER_PAYOUT_MIN_NGN);
+    return Number.isFinite(raw) && raw >= 0 ? raw : 10000;
+  })(),
+  USD: (() => {
+    const raw = Number(process.env.PARTNER_PAYOUT_MIN_USD);
+    return Number.isFinite(raw) && raw >= 0 ? raw : 50;
+  })(),
+};
+
+export function formatPartnerMoney(
+  amount: number,
+  currency: PartnerCurrency,
+): string {
+  return currency === "NGN"
+    ? `₦${Math.round(amount).toLocaleString("en-NG")}`
+    : `$${amount.toFixed(2)}`;
+}
+
+/**
  * How long after a click a signup still counts as that partner's.
  *
  * 60 days, matching `partner-add.mjs`. Generous now and hard to
