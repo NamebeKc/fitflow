@@ -1,0 +1,134 @@
+// src/lib/partner-terms.ts
+import { PLANS, type PlanId } from "@/lib/plan-catalogue";
+
+/**
+ * ── THE PUBLISHED SELF-SERVE TERMS ──────────────────────────────────
+ * What a trainer who signs up through /trainers is offered without
+ * anyone negotiating it. These are PRINTED ON A PUBLIC PAGE and
+ * written into every partner document created from it. Changing them
+ * does not change a deal already struck: the ledger reads
+ * `partners/{slug}.terms`, never this file, so existing partners keep
+ * the rate they were shown.
+ *
+ * ── A SHARE OF THE PAYMENT, NOT A FLAT FEE ──────────────────────────
+ * 30% of what the client actually pays, which makes the plan the
+ * client chooses matter to the trainer:
+ *
+ *   monthly  ₦7,900  → ₦2,370
+ *   yearly   ₦49,900 → ₦14,970
+ *
+ * A trainer who talks their client onto the annual plan earns more
+ * than six times what the monthly conversion pays. That is the
+ * incentive doing the work rather than a rule asking them to — and
+ * annual subscribers are also the ones who are still here in month
+ * three, so it points the channel at the customers worth having.
+ *
+ * ── ONE PAYMENT PER CLIENT, NOT A MONTHLY SHARE ─────────────────────
+ * The single most important line in this file, because the first
+ * draft of the marketing copy promised the opposite three times.
+ * `recordReferralConversion` is called from `/api/billing/verify` —
+ * the return from checkout, the FIRST charge — and the ledger event
+ * is keyed `referralEvents/{slug}__{uid}`, so a second bounty for the
+ * same client is refused by the database. There is no renewal hook.
+ * On an annual plan the trainer earns 30% of year one, and nothing in
+ * year two. Any copy promising "every month they stay" describes
+ * software that does not exist.
+ *
+ * Overridable by env so a rate change needs no deploy — but the
+ * public page reads this same constant, so an override nobody matches
+ * on the page makes the page lie.
+ */
+
+export type PartnerCurrency = "NGN" | "USD";
+
+export const PARTNER_SHARE_PERCENT = (() => {
+  const raw = Number(process.env.PARTNER_SHARE_PERCENT);
+  return Number.isFinite(raw) && raw > 0 && raw <= 100 ? raw : 30;
+})();
+
+/**
+ * Smallest payable unit, by currency.
+ *
+ * NGN is whole naira: kobo has not circulated for years and no
+ * transfer will carry one. USD is cents.
+ */
+const DECIMALS: Record<PartnerCurrency, number> = { NGN: 0, USD: 2 };
+
+/**
+ * What the share is worth on a given charge.
+ *
+ * ROUNDED DOWN TO THE CURRENCY'S OWN UNIT, which is the whole reason
+ * this takes a currency. The first version floored to whole major
+ * units for both, which is right for naira and wrong for dollars:
+ *
+ *   30% of $7.99  = $2.397  → floored to $2.00, losing 17% of the fee
+ *   30% of $49.99 = $14.997 → floored to $14.00
+ *   30% of $2.49  = $0.747  → floored to $0.00 — accrues NOTHING, and
+ *                             `referral.ts` treats a zero share as an
+ *                             error, so a weekly USD conversion would
+ *                             have silently paid no one
+ *
+ * The `toFixed` before flooring is not decoration. 49.99 * 30 / 100
+ * is 14.996999999999998 in binary floating point; multiplying by 100
+ * and flooring directly can land a cent low on a value that is
+ * exactly representable in decimal.
+ *
+ * Still DOWN rather than nearest: the figure printed on the public
+ * page must never exceed what the ledger accrues, or the first
+ * payout is a dispute.
+ *
+ * THE LEDGER IMPORTS THIS FUNCTION. `referral.ts` does not reproduce
+ * the arithmetic — a second copy that rounds differently is a
+ * partner being paid something other than what they were shown.
+ */
+export function shareOf(
+  amount: number,
+  currency: PartnerCurrency,
+  percent = PARTNER_SHARE_PERCENT,
+): number {
+  const factor = 10 ** DECIMALS[currency];
+  const raw = (amount * percent) / 100;
+  return Math.floor(Number((raw * factor).toFixed(6))) / factor;
+}
+
+/** The worked example the public page shows, derived not typed. */
+export function shareExample(planId: PlanId): {
+  plan: string;
+  price: string;
+  earns: string;
+} {
+  const plan = PLANS[planId];
+  const earned = shareOf(plan.amount, plan.currency);
+  return {
+    plan: plan.label,
+    price: plan.display,
+    earns:
+      plan.currency === "NGN"
+        ? `₦${earned.toLocaleString("en-NG")}`
+        : `$${earned.toFixed(2)}`,
+  };
+}
+
+/**
+ * How long after a click a signup still counts as that partner's.
+ *
+ * 60 days, matching `partner-add.mjs`. Generous now and hard to
+ * tighten later, which is the right way round at this stage: a
+ * trainer who feels short-changed on attribution tells other
+ * trainers.
+ */
+export const PARTNER_ATTRIBUTION_DAYS = 60;
+
+/**
+ * Slugs a partner may not take, because something already answers
+ * there or will. `/r/<slug>` and `/p/<slug>` are the live namespaces;
+ * the rest are top-level routes whose names would be confusing as a
+ * referral code even where they do not technically collide.
+ */
+export const RESERVED_SLUGS = new Set([
+  "api", "r", "p", "partners", "trainers", "pricing", "guides", "for",
+  "research", "privacy", "terms", "ops", "today", "coach", "log",
+  "profile", "progress", "billing", "admin", "support", "help",
+  "about", "login", "signin", "signup", "account", "settings",
+  "adimfit", "www", "app", "new", "null", "undefined",
+]);

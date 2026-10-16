@@ -44,6 +44,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     })),
     {
+      // The partner front door. /partners is the dashboard and stays
+      // disallowed in robots; this is the page that has to be found.
+      url: absoluteUrl("/trainers"),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: absoluteUrl("/for"),
       lastModified: now,
       changeFrequency: "monthly",

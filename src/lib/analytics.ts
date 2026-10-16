@@ -87,6 +87,9 @@ export type AnalyticsEvent =
   | "referral_link_clicked"
 
   | "pricing_currency_switched"
+
+  | "partner_apply_started"
+  | "partner_apply_completed"
   // ── Reminders ────────────────────────────────────────────────────
   | "reminder_prompt_shown"
   | "reminder_prompt_dismissed"

@@ -31,7 +31,24 @@ export interface PartnerStats {
   amountEarned: number;
   amountPaid: number;
   currency: string;
+  /**
+   * The flat bounty, for partners on the older hand-agreed terms.
+   * Zero when the partner earns a percentage instead — read
+   * `sharePercent` first and only fall back to this.
+   */
   perConversion: number;
+  /**
+   * The share of each first payment, for partners on percentage
+   * terms. Null for the flat-fee partners.
+   *
+   * BOTH FIELDS EXIST BECAUSE BOTH DEALS DO. Self-serve partners earn
+   * a percentage so that an annual conversion is worth more than a
+   * monthly one; the partners agreed by hand before that keep their
+   * flat rate. A dashboard that knew only about `terms.amount` showed
+   * every percentage partner "₦0 per subscriber", which is the kind
+   * of number that ends a partnership on day one.
+   */
+  sharePercent: number | null;
   capTotal: number | null;
 }
 
@@ -72,6 +89,10 @@ export function buildPartnerStats(
     amountPaid,
     currency: (terms.currency as string) ?? "NGN",
     perConversion: (terms.amount as number) ?? 0,
+    sharePercent:
+      typeof terms.percent === "number" && terms.percent > 0
+        ? terms.percent
+        : null,
     capTotal: cap?.totalAmount ?? null,
   };
 }

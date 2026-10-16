@@ -28,6 +28,7 @@ interface Stats {
   accruedAmount: number;
   currency: string;
   perConversion: number;
+  sharePercent: number | null;
   capTotal: number | null;
 }
 
@@ -137,8 +138,9 @@ function PartnerDashboard() {
         {stats.name}
       </h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
-        {money(stats.perConversion)} per person who subscribes through your
-        link.
+        {stats.sharePercent !== null
+          ? `${stats.sharePercent}% of the first payment from each person who subscribes through your link.`
+          : `${money(stats.perConversion)} per person who subscribes through your link.`}
       </p>
 
       <div className="mt-7 grid grid-cols-2 gap-3">

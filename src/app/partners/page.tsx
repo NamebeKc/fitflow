@@ -297,7 +297,9 @@ function Dashboard({
             {money(stats.amountDue)}
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
-            {money(stats.perConversion)} per subscriber.
+            {stats.sharePercent !== null
+              ? `${stats.sharePercent}% of each client's first payment.`
+              : `${money(stats.perConversion)} per subscriber.`}
             {stats.amountPaid > 0 &&
               ` ${money(stats.amountPaid)} already paid out.`}
           </p>

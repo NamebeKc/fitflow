@@ -2,6 +2,7 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
 import { getAdminDb } from "@/lib/firebase-admin";
+import { shareOf, type PartnerCurrency } from "@/lib/partner-terms";
 
 /**
  * ── THE AFFILIATE LEDGER ────────────────────────────────────────────
@@ -52,6 +53,7 @@ export type ReferralResult =
 export async function recordReferralConversion(
   uid: string,
   txRef: string,
+  charge: { amount: number; currency: string },
 ): Promise<ReferralResult> {
   const db = getAdminDb();
 
@@ -85,10 +87,64 @@ export async function recordReferralConversion(
       const existing = await tx.get(eventRef);
       if (existing.exists) return { recorded: false, reason: "duplicate" };
 
-      const amount: number = partner.get("terms.amount");
+      /*
+       * TWO TERM SHAPES, AND THE PERCENTAGE ONE IS CURRENT.
+       *
+       * `terms.percent` is a share of what the client actually paid,
+       * so an annual conversion is worth several times a monthly one
+       * and the trainer has a reason to argue for the annual plan.
+       * `terms.amount` is the older flat bounty, still live on
+       * partners agreed by hand before the share existed. Their deal
+       * does not change because ours did.
+       */
       const currency: string = partner.get("terms.currency");
-      if (typeof amount !== "number" || !currency) {
+      const percent: number | undefined = partner.get("terms.percent");
+      const flat: number | undefined = partner.get("terms.amount");
+
+      let amount: number;
+      if (typeof percent === "number" && percent > 0) {
+        /*
+         * THE SHARE IS OF THE CHARGE, SO THE CURRENCIES MUST MATCH.
+         * 30% of a $49.99 payment is not payable out of a naira
+         * balance, and `counters.accruedAmount` is one number with
+         * one currency. A partner whose terms say NGN referring a
+         * client who paid USD therefore accrues nothing, and says so
+         * in the log rather than silently banking a wrong figure.
+         *
+         * KNOWN GAP: a Nigerian trainer's diaspora client earns them
+         * nothing today. Fixing it means per-currency counters and a
+         * payout run grouped by (partner, currency) — real work, and
+         * worth doing when the first partner actually hits it.
+         */
+        if (charge.currency !== currency) {
+          console.error(
+            "[referral] Charge currency does not match partner terms:",
+            slug,
+            charge.currency,
+            currency,
+          );
+          return { recorded: false, reason: "currency_mismatch" };
+        }
+        // `shareOf` from partner-terms, NOT a second copy of the
+        // arithmetic here. It rounds down to the currency's own unit
+        // — whole naira, but cents for dollars — and the public page
+        // quotes the same function. Two roundings that disagree is a
+        // partner paid something other than the figure they were
+        // shown when they signed up.
+        amount = shareOf(charge.amount, currency as PartnerCurrency, percent);
+        if (amount <= 0) {
+          console.error("[referral] Share rounds to zero:", slug, charge);
+          return { recorded: false, reason: "error" };
+        }
+      } else if (typeof flat === "number" && flat > 0) {
+        amount = flat;
+      } else {
         console.error("[referral] Partner has malformed terms:", slug);
+        return { recorded: false, reason: "error" };
+      }
+
+      if (!currency) {
+        console.error("[referral] Partner has no terms currency:", slug);
         return { recorded: false, reason: "error" };
       }
 
@@ -120,6 +176,13 @@ export async function recordReferralConversion(
         txRef,
         amount,
         currency,
+        // Kept so a payout query can be reconciled against what the
+        // customer was actually charged, months later, without
+        // joining back to Flutterwave.
+        basis:
+          typeof percent === "number" && percent > 0
+            ? { kind: "percent", percent, chargeAmount: charge.amount }
+            : { kind: "flat" },
         convertedAt: Timestamp.now(),
         payoutId: null,
         status: "accrued",

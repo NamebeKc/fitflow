@@ -106,6 +106,37 @@ async function run({ dryRun, periodEnd }) {
     const total = events.reduce((sum, e) => sum + (e.get("amount") ?? 0), 0);
     const currency = events[0].get("currency");
 
+    /*
+     * THE GATE THAT REPLACED INVITE-ONLY.
+     *
+     * Partner signup used to be impossible by design: an open form
+     * lets anyone mint a referral code and refer themselves. Signup
+     * is now self-serve at /trainers, and this is where that rule
+     * actually lives instead.
+     *
+     * A self-serve partner is active from their first second, so
+     * their link counts and their bounties accrue — accrual is a
+     * number in a document. Money only leaves here, and only for a
+     * partner a human has approved with
+     * `partner-add.mjs --slug <x> --approve`.
+     *
+     * Their events are NOT marked paid, so nothing is lost: approve
+     * them and the next run picks the same events up. Invited
+     * partners created before this flag existed have no
+     * `payoutApproved` field, and `=== false` deliberately lets them
+     * through — the migration is "approve the new ones", not "stop
+     * paying the old ones".
+     */
+    const partner = await store.doc(`partners/${slug}`).get();
+    if (partner.get("payoutApproved") === false) {
+      console.error(
+        `\n!! ${slug}: ${money(total, currency)} accrued over ` +
+          `${events.length} conversion(s), NOT APPROVED FOR PAYOUT — skipped.\n` +
+          `   Review, then: node scripts/partner-add.mjs --slug ${slug} --approve`,
+      );
+      continue;
+    }
+
     // A partner's terms fix one currency, so a split here means data
     // has drifted — pay it by hand rather than summing nonsense.
     const mixed = events.some((e) => e.get("currency") !== currency);

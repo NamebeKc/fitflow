@@ -190,7 +190,13 @@ export async function POST(request: Request) {
     // can carry the partner. Never throws — a bounty that fails to
     // record is a support ticket; a 500 here would read to a customer
     // who has just paid as a failed transaction.
-    const referral = await recordReferralConversion(uid, ref);
+    // The share is a percentage of what was actually charged, so the
+    // plan's own amount goes with it rather than being re-derived
+    // inside the ledger from a transaction it cannot see.
+    const referral = await recordReferralConversion(uid, ref, {
+      amount: plan.amount,
+      currency: plan.currency,
+    });
 
     // Server-side: a browser could fire this without paying, and ad
     // blockers would lose a share of the conversions that did happen.
@@ -213,4 +219,4 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
-}
+}
