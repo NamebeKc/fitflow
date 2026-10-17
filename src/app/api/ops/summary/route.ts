@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 import { computeSnapshot, type DailySnapshot } from "@/lib/ops/metrics";
-import { fetchPostHog, type PostHogData } from "@/lib/ops/posthog";
+import { fetchPostHog } from "@/lib/ops/posthog";
 import { rates, usdToNgn } from "@/lib/ops/cost";
 
 /**
@@ -71,18 +71,13 @@ function dayString(offsetDays: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export interface OpsSummary {
-  today: DailySnapshot;
-  history: DailySnapshot[];
-  posthog: PostHogData | null;
-  meta: {
-    days: number;
-    missingSnapshots: string[];
-    usdNgn: number;
-    aiRates: ReturnType<typeof rates>;
-    generatedAt: string;
-  };
-}
+/**
+ * The response shape now lives in `@/lib/ops/metrics`, beside the
+ * snapshot it wraps, so the dashboard can import the same type this
+ * route returns instead of describing it again. Re-exported here
+ * because this is still the address callers know it by.
+ */
+export type { OpsSummary } from "@/lib/ops/metrics";
 
 export async function GET(request: Request) {
   const uid = await requireOpsUid(request);

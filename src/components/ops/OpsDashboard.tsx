@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ops/StatTile";
 import type { SparkPoint } from "@/components/ops/Sparkline";
+import type {
+  DailySnapshot,
+  OpsSummary,
+} from "@/lib/ops/metrics";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 /**
@@ -34,60 +38,16 @@ import { useAuth } from "@/components/providers/AuthProvider";
 
 /* ── Types mirroring /api/ops/summary ─────────────────────────────── */
 
-interface Snapshot {
-  date: string;
-  stock: {
-    accounts: number;
-    onboarded: number;
-    byStatus: Record<string, number>;
-    entitled: number;
-    mrrNgn: number;
-    mrrUsd: number;
-    lifetimeNgn: number;
-    lifetimeUsd: number;
-    planMix: Record<string, number>;
-    foundingClaimed: number;
-    foundingRemaining: number;
-  };
-  flow: {
-    signups: number;
-    onboarded: number;
-    conversions: number;
-    workoutsLogged: number;
-    activeLoggers: number;
-    emailsByKind: Record<string, number>;
-    emailsFailed: number;
-    aiRequests: number;
-    aiCostUsd: number;
-    aiCacheHitRate: number | null;
-  };
-  partners: Array<{
-    slug: string;
-    name: string;
-    status: string;
-    views: number;
-    signups: number;
-    conversions: number;
-    amountEarned: number;
-    amountDue: number;
-    currency: string;
-  }>;
-}
-
-interface Summary {
-  today: Snapshot;
-  history: Snapshot[];
-  posthog: {
-    days: Array<{ day: string; event: string; count: number }>;
-    sources: Array<{ code: string; signups: number }>;
-  } | null;
-  meta: {
-    days: number;
-    missingSnapshots: string[];
-    usdNgn: number;
-    generatedAt: string;
-  };
-}
+/*
+ * NO LOCAL COPY OF THE RESPONSE SHAPE.
+ *
+ * Two interfaces used to sit here — a hand-written `Snapshot` and a
+ * hand-written `Summary` — and the fetch result was cast onto them.
+ * TypeScript then checked this file against what it claimed the
+ * server sends rather than against what the server actually sends,
+ * so new fields on the real snapshot were invisible here and the
+ * build failed on the line that read one.
+ */
 
 /* ── Formatting ───────────────────────────────────────────────────── */
 
@@ -109,8 +69,8 @@ const shortDay = (iso: string) => iso.slice(5);
 /* ── Series helpers ───────────────────────────────────────────────── */
 
 function series(
-  rows: Snapshot[],
-  pick: (row: Snapshot) => number,
+  rows: DailySnapshot[],
+  pick: (row: DailySnapshot) => number,
 ): SparkPoint[] {
   return rows.map((row) => ({ label: shortDay(row.date), value: pick(row) }));
 }
@@ -139,7 +99,7 @@ function flowDelta(points: SparkPoint[]): number | null {
 
 export function OpsDashboard() {
   const { user } = useAuth();
-  const [data, setData] = useState<Summary | null>(null);
+  const [data, setData] = useState<OpsSummary | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">(
     "loading",
   );
@@ -158,7 +118,7 @@ export function OpsDashboard() {
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
-      setData((await response.json()) as Summary);
+      setData((await response.json()) as OpsSummary);
       setState("ready");
     } catch {
       setState("error");
@@ -579,7 +539,7 @@ function PostHogSection({
   posthog,
   days,
 }: {
-  posthog: Summary["posthog"];
+  posthog: OpsSummary["posthog"];
   days: number;
 }) {
   if (!posthog) {

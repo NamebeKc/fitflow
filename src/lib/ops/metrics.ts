@@ -2,7 +2,8 @@
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 import { getFoundingStatus } from "@/lib/billing-admin";
 import { PLANS, isLifetimePlan, type PlanId } from "@/lib/subscription";
-import { cacheHitRate, type TokenUsage } from "@/lib/ops/cost";
+import { cacheHitRate, type Rates, type TokenUsage } from "@/lib/ops/cost";
+import type { PostHogData } from "@/lib/ops/posthog";
 
 /**
  * ── ONE DAY, MEASURED ───────────────────────────────────────────────
@@ -118,6 +119,38 @@ export interface DailySnapshot {
   };
 
   partners: PartnerRow[];
+}
+
+/**
+ * ── THE WHOLE /ops RESPONSE, IN ONE PLACE ───────────────────────────
+ * Moved here from the summary route so that the route, the dashboard
+ * and this module cannot disagree about it.
+ *
+ * They did. `OpsDashboard.tsx` carried its own hand-written copy of
+ * both this and `DailySnapshot`, and the fetch result was cast onto
+ * it — so TypeScript checked the dashboard against the dashboard's
+ * own belief rather than against what the server sends. Adding a
+ * field to the real snapshot compiled fine on the server and failed
+ * on a line that merely read it.
+ *
+ * That is the third copied contract found in this codebase this
+ * week: a hex in the share card, PartnerStats on the token
+ * dashboard, and now this. The shape is always the same — a second
+ * declaration of something, in a place where nothing compares the
+ * two. `as SomeType` on a fetch result is the most common way to
+ * build one.
+ */
+export interface OpsSummary {
+  today: DailySnapshot;
+  history: DailySnapshot[];
+  posthog: PostHogData | null;
+  meta: {
+    days: number;
+    missingSnapshots: string[];
+    usdNgn: number;
+    aiRates: Rates;
+    generatedAt: string;
+  };
 }
 
 /** Billing periods per month, for normalising to MRR. */
