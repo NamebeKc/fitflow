@@ -2,7 +2,11 @@
 import { NextResponse } from "next/server";
 
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
-import { computeSnapshot, type DailySnapshot } from "@/lib/ops/metrics";
+import {
+  computeSnapshot,
+  type DailySnapshot,
+  type OpsSummary,
+} from "@/lib/ops/metrics";
 import { fetchPostHog } from "@/lib/ops/posthog";
 import { rates, usdToNgn } from "@/lib/ops/cost";
 
@@ -72,10 +76,15 @@ function dayString(offsetDays: number): string {
 }
 
 /**
- * The response shape now lives in `@/lib/ops/metrics`, beside the
+ * The response shape lives in `@/lib/ops/metrics`, beside the
  * snapshot it wraps, so the dashboard can import the same type this
  * route returns instead of describing it again. Re-exported here
  * because this is still the address callers know it by.
+ *
+ * It is ALSO imported above, which is not redundant: a re-export
+ * forwards a name to other modules without binding it in this one,
+ * so the `payload: OpsSummary` annotation below needs the import as
+ * well. Removing either breaks something different.
  */
 export type { OpsSummary } from "@/lib/ops/metrics";
 
