@@ -103,8 +103,27 @@ async function hasClaim(
 ): Promise<boolean> {
   const db = getAdminDb();
   if (kind === "trainer") {
-    const attribution = await db.doc(`attributions/${uid}`).get();
-    return attribution.get("referralCode") === counterpartyId;
+    const [attribution, partner] = await Promise.all([
+      db.doc(`attributions/${uid}`).get(),
+      db.doc(`partners/${counterpartyId}`).get(),
+    ]);
+    if (attribution.get("referralCode") !== counterpartyId) return false;
+    /*
+     * NOBODY COACHES THEMSELVES FOR MONEY. A partner whose own
+     * account holds this link cannot grant it access to their own
+     * log, because that grant is what unlocks the 10% renewal share
+     * — and the share would be on their own subscription.
+     *
+     * `/api/attribution/claim` already refuses to write a
+     * self-referral, so in a clean database this never triggers. It
+     * is here for the records written before that guard existed, and
+     * because the money reads this function rather than that one.
+     */
+    if (partner.get("authUid") === uid) {
+      console.warn("[grants] Self-coaching refused:", counterpartyId);
+      return false;
+    }
+    return true;
   }
   const enrolment = await db.doc(`orgEnrolments/${counterpartyId}__${uid}`).get();
   return enrolment.exists && enrolment.get("status") !== "removed";

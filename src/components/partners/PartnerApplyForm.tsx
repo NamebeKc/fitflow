@@ -37,6 +37,29 @@ import {
  * server or these logs. Only then does the ID token go to
  * `/api/partners/apply`.
  *
+ * ── A TRAINER WHO ALREADY USES ADIMFIT IS THE COMMON CASE ───────────
+ * Trainers train. Most of them will already have an account, and the
+ * first version of this form handled only two states: signed in, or
+ * brand new. Somebody signed out on this browser with an existing
+ * account typed their email, got "that email already has an account,
+ * try signing in instead", and found no way to sign in anywhere on
+ * this page — a dead end for the likeliest applicant there is.
+ *
+ * So the form routes on `checkSignInMethods` before it decides:
+ * nothing registered means sign up, a password account means sign in,
+ * a Google account means say so and point at the Google button. There
+ * is one screen and one submit either way; the partner document
+ * attaches to whichever account they end up in.
+ *
+ * AND IT FALLS BACK, because `checkSignInMethods` is not reliable.
+ * Firebase's email-enumeration protection makes
+ * `fetchSignInMethodsForEmail` return an empty list for every
+ * address — correctly, since the whole point is not confirming which
+ * emails exist. With it on, every applicant looks new, so a failed
+ * sign-up retries as a sign-in with the same credentials. That is the
+ * path that actually runs in production if the protection is enabled,
+ * not a safety net.
+ *
  * THE FORM IS IDEMPOTENT because the route is. Someone who
  * double-submits, or who already has a partner account and fills
  * this in again, is sent to the dashboard they already had rather
@@ -76,7 +99,14 @@ const CURRENCIES: {
 
 export function PartnerApplyForm() {
   const router = useRouter();
-  const { user, isLoading, signUpWithEmail } = useAuth();
+  const {
+    user,
+    isLoading,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithGoogle,
+    checkSignInMethods,
+  } = useAuth();
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -102,20 +132,46 @@ export function PartnerApplyForm() {
         let current = user;
 
         if (!current) {
-          const message = await signUpWithEmail(
-            email.trim(),
-            password,
-            displayName.trim(),
-          );
+          const address = email.trim();
+          const methods = await checkSignInMethods(address);
+
+          // A Google account cannot be reached with a password, and
+          // telling them to "try signing in" without saying how is
+          // the failure this branch exists to prevent.
+          if (
+            methods.length > 0 &&
+            !methods.includes("password") &&
+            methods.includes("google.com")
+          ) {
+            setError(
+              "That email signs in with Google. Use the Google button above, then come back to this form.",
+            );
+            return;
+          }
+
           // AuthProvider returns a human-readable string on failure
           // and nothing on success.
+          let message = methods.includes("password")
+            ? await signInWithEmail(address, password)
+            : await signUpWithEmail(address, password, displayName.trim());
+
+          // The fallback. See the note at the top: with enumeration
+          // protection on, `methods` is empty for an existing address
+          // too, so the sign-up above fails and this is what actually
+          // signs an existing trainer in.
+          if (message && !methods.includes("password")) {
+            const retry = await signInWithEmail(address, password);
+            if (!retry) message = null;
+          }
+
           if (message) {
             setError(message);
             return;
           }
-          // signUpWithEmail resolves before the provider's `user`
-          // state has re-rendered this component, so the token is
-          // taken from the auth instance rather than from props.
+
+          // The auth call resolves before the provider's `user` state
+          // has re-rendered this component, so the token is taken
+          // from the auth instance rather than from props.
           const { auth } = await import("@/lib/firebase");
           current = auth.currentUser;
         }
@@ -166,6 +222,8 @@ export function PartnerApplyForm() {
       needsAccount,
       user,
       signUpWithEmail,
+      signInWithEmail,
+      checkSignInMethods,
       email,
       password,
       displayName,
@@ -207,18 +265,34 @@ export function PartnerApplyForm() {
           <Field
             label="Password"
             htmlFor="partner-password"
-            hint="At least 8 characters. This signs you in to your dashboard."
+            hint="Already use AdimFit? Enter the same email and password and your link attaches to that account — you keep one login, and your own training stays as it is."
           >
             <Input
               id="partner-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
+              autoComplete="current-password"
               required
               minLength={8}
             />
           </Field>
+
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-rule" aria-hidden />
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+              or
+            </span>
+            <span className="h-px flex-1 bg-rule" aria-hidden />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void signInWithGoogle()}
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-rule px-6 py-3 text-[14px] font-medium text-ink outline-none transition-colors hover:bg-paper-sunken focus-visible:ring-2 focus-visible:ring-moss"
+          >
+            Continue with Google
+          </button>
         </>
       ) : (
         <p className="rounded-md border border-rule bg-paper-sunken px-4 py-3 text-[13px] leading-relaxed text-ink-muted">

@@ -115,13 +115,36 @@ export default function PartnersPage() {
           This account isn&apos;t a partner
         </h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
-          You&apos;re signed in, but there&apos;s no partner campaign attached
-          to this email. If you think there should be,{" "}
+          You&apos;re signed in, but there&apos;s no partner link attached to
+          this account yet.
+        </p>
+        {/*
+          THE WAY OUT, not just the bad news. A trainer who already
+          uses AdimFit and wants to refer clients arrives here, and
+          before this link the page told them they were not a partner
+          and offered only a support address — a dead end, for the
+          commonest case there is.
+
+          Signed in and one tap from a link, which is the whole point
+          of attaching the partner document to an existing account
+          rather than making them keep two.
+        */}
+        <a
+          href="/trainers"
+          className="mt-6 flex w-fit items-center gap-2 rounded-full bg-lime px-6 py-3 text-[15px] font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px"
+        >
+          Get your partner link
+          <ArrowRight className="size-4" strokeWidth={2.5} />
+        </a>
+        <p className="mt-4 text-[13px] leading-relaxed text-ink-faint">
+          It attaches to this account — you keep one login, and your own
+          training stays exactly as it is. If you think a link should already
+          be here,{" "}
           <a
             href="mailto:support@adimfit.com?subject=Partner%20access"
-            className="underline underline-offset-4 hover:text-ink"
+            className="underline underline-offset-4 hover:text-ink-muted"
           >
-            let us know
+            tell us
           </a>
           .
         </p>
