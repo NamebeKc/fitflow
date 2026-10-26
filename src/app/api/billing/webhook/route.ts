@@ -10,6 +10,7 @@ import {
 } from "@/lib/billing-admin";
 import { PLANS, isLifetimePlan, type PlanId } from "@/lib/subscription";
 import { trackServer } from "@/lib/analytics-server";
+import { recordRenewalShare } from "@/lib/referral";
 import { sendOnce } from "@/lib/email/mailer";
 import { recipientFor } from "@/lib/email/recipient";
 import { cancelled, paymentFailed } from "@/lib/email/templates";
@@ -142,6 +143,65 @@ export async function POST(request: Request) {
         { plan: planId, provider: "flutterwave" },
       );
 
+      /*
+       * ── THE TRAINER'S 10% ON THIS RENEWAL ──────────────────────
+       * Only on a renewal, and only here — the verify route handles
+       * the first payment and its 30% share, and nothing else in the
+       * system ever sees a second charge.
+       *
+       * IDEMPOTENT ON THE FLUTTERWAVE TRANSACTION ID, not on the
+       * billing period, because by this line `updateBilling` has
+       * already moved `currentPeriodEnd`: a replayed delivery of this
+       * same event would compute a different period and pay twice.
+       * See `recordRenewalShare`.
+       *
+       * AWAITED BUT NEVER ALLOWED TO FAIL THE WEBHOOK. It swallows
+       * its own errors and returns a reason, so the worst case is an
+       * unpaid share logged for a human to look at — whereas a throw
+       * here would return a 500, and Flutterwave would replay a
+       * payment event that had already succeeded.
+       */
+      if (renewing && !isLifetimePlan(planId)) {
+        const txId = String(data.id ?? data.tx_ref ?? "");
+        const amount = Number(data.amount);
+        const currency =
+          typeof data.currency === "string" ? data.currency : "";
+
+        if (txId && Number.isFinite(amount) && amount > 0 && currency) {
+          const share = await recordRenewalShare(
+            uid,
+            txId,
+            { amount, currency },
+            planId,
+          );
+          if (share.recorded) {
+            await trackServer(uid, "partner_renewal_share_accrued", {
+              plan: planId,
+              partner: share.partnerSlug,
+            });
+          } else if (
+            share.reason !== "no_attribution" &&
+            share.reason !== "not_coaching" &&
+            share.reason !== "duplicate"
+          ) {
+            // The three skipped above are the ordinary outcomes: most
+            // renewals belong to nobody, and a trainer whose client
+            // has disconnected is the design working. The rest are
+            // worth a line in the log.
+            console.warn(
+              "[billing/webhook] Renewal share not recorded:",
+              uid,
+              share.reason,
+            );
+          }
+        } else {
+          console.warn(
+            "[billing/webhook] Renewal charge missing id or amount:",
+            uid,
+          );
+        }
+      }
+
       // A charge landing after a failure is a recovered payment, which
       // is the number that tells you how much churn was involuntary.
       if (existing?.status === "past_due") {
@@ -241,4 +301,4 @@ export async function POST(request: Request) {
     // failure on our side.
     return NextResponse.json({ error: "Handler failed" }, { status: 500 });
   }
-}
+}

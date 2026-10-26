@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Paywall } from "@/components/billing/Paywall";
 import { SubscriptionCard } from "@/components/billing/SubscriptionCard";
 import { InstallCard } from "@/components/pwa/InstallCard";
+import { CoachAccessCard } from "@/components/profile/CoachAccessCard";
 import { DeleteAccountCard } from "@/components/profile/DeleteAccountCard";
 import { EmailCard } from "@/components/profile/EmailCard";
 import { ReminderCard } from "@/components/profile/ReminderCard";
@@ -105,6 +106,11 @@ export default function ProfilePage() {
           <ReminderCard />
           <EmailCard />
           <ProfileView profile={profile} onEdit={() => setIsEditing(true)} />
+
+          {/* Renders null unless a trainer is actually connected. This
+              is the permanent address for withdrawing that, which is
+              what makes the one-time prompt on the dashboard honest. */}
+          <CoachAccessCard />
 
           {/* Last on the page, and behind a link — findable without
               being adjacent to anything routine. */}

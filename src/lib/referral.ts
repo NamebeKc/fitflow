@@ -4,10 +4,12 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import {
   PARTNER_QUALIFY_DAYS,
+  RENEWAL_SHARE_PERCENT,
   shareOf,
   sharePercentFor,
   type PartnerCurrency,
 } from "@/lib/partner-terms";
+import { isCoachConnected } from "@/lib/coach-link-admin";
 import type { PlanId } from "@/lib/plan-catalogue";
 
 /**
@@ -305,6 +307,173 @@ export async function recordReferralConversion(
     // customer has paid; sorting out a missing bounty is a support
     // task, whereas a 500 here would look like a failed transaction.
     console.error("[referral] Conversion record failed:", uid, error);
+    return { recorded: false, reason: "error" };
+  }
+}
+
+
+/**
+ * ── THE RENEWAL SHARE ───────────────────────────────────────────────
+ * 10% of every renewal, for as long as the trainer is still coaching
+ * the client. Called from the billing webhook's renewing branch,
+ * which is the only place renewals exist — the verify route sees the
+ * first charge and nothing after it.
+ *
+ * ── IDEMPOTENT ON THE TRANSACTION, NOT THE PERIOD ───────────────────
+ * The key is `referralRenewals/{slug}__{uid}__{txId}`, and the choice
+ * of txId over a period date is the one thing here that is easy to
+ * get wrong and expensive to get wrong.
+ *
+ * A period-based key looks natural — one renewal per billing period —
+ * but the webhook has already advanced `currentPeriodEnd` by the time
+ * this runs. A replayed webhook would therefore compute a DIFFERENT
+ * period than the first delivery did, create a second key, and pay
+ * twice. Flutterwave replays on any non-2xx, so that is not a remote
+ * case. The transaction id is the same on every delivery of the same
+ * event, which is exactly the property idempotency needs.
+ *
+ * ── THE COACHING CONDITION ──────────────────────────────────────────
+ * Paid only while `coachLinks/{slug}__{uid}` is `connected`. The
+ * trainee controls that record and can end it in one tap, which makes
+ * them the referee of whether coaching is still happening. See
+ * `RENEWAL_SHARE_PERCENT` for why that is the design rather than a
+ * restriction.
+ *
+ * ── RETURNS A REASON, NEVER THROWS ──────────────────────────────────
+ * Same contract as the rest of this file. The customer's renewal has
+ * already succeeded; a ledger problem is a support task, and a throw
+ * here would make Flutterwave retry a payment event that worked.
+ */
+export async function recordRenewalShare(
+  uid: string,
+  txId: string,
+  charge: { amount: number; currency: string },
+  planId: PlanId,
+): Promise<
+  | { recorded: true; partnerSlug: string; amount: number; currency: string }
+  | {
+      recorded: false;
+      reason:
+        | "no_attribution"
+        | "not_coaching"
+        | "inactive"
+        | "capped"
+        | "currency_mismatch"
+        | "duplicate"
+        | "error";
+    }
+> {
+  const db = getAdminDb();
+
+  try {
+    const attribution = await db.doc(`attributions/${uid}`).get();
+    const slug: string | null = attribution.exists
+      ? ((attribution.get("referralCode") as string | null) ?? null)
+      : null;
+    if (!slug) return { recorded: false, reason: "no_attribution" };
+
+    /*
+     * THE ATTRIBUTION WINDOW IS NOT CHECKED HERE, and that is
+     * deliberate rather than an omission. The 60-day window exists to
+     * decide whether a SIGNUP belongs to a partner. This client
+     * already converted through them and is still being coached by
+     * them a year later; expiring the relationship because the
+     * original click is old would be answering a different question.
+     * The live condition below is the one that matters.
+     */
+    if (!(await isCoachConnected(slug, uid))) {
+      return { recorded: false, reason: "not_coaching" };
+    }
+
+    return await db.runTransaction(async (tx) => {
+      const partnerRef = db.doc(`partners/${slug}`);
+      const partner = await tx.get(partnerRef);
+      if (!partner.exists || partner.get("status") !== "active") {
+        return { recorded: false as const, reason: "inactive" as const };
+      }
+
+      const eventRef = db.doc(`referralRenewals/${slug}__${uid}__${txId}`);
+      const existing = await tx.get(eventRef);
+      if (existing.exists) {
+        return { recorded: false as const, reason: "duplicate" as const };
+      }
+
+      const currency: string = partner.get("terms.currency");
+      if (!currency) {
+        console.error("[referral] Partner has no terms currency:", slug);
+        return { recorded: false as const, reason: "error" as const };
+      }
+
+      // Same constraint as the first-payment share: `accruedAmount` is
+      // one number in one currency, so a share of a charge in another
+      // is not payable out of it. See `recordReferralConversion`.
+      if (charge.currency !== currency) {
+        console.error(
+          "[referral] Renewal currency does not match partner terms:",
+          slug,
+          charge.currency,
+          currency,
+        );
+        return { recorded: false as const, reason: "currency_mismatch" as const };
+      }
+
+      // `shareOf`, not a second copy of the arithmetic — it rounds
+      // down to the currency's own unit and the dashboard quotes the
+      // same function.
+      const amount = shareOf(
+        charge.amount,
+        currency as PartnerCurrency,
+        RENEWAL_SHARE_PERCENT,
+      );
+      if (amount <= 0) {
+        console.error("[referral] Renewal share rounds to zero:", slug, charge);
+        return { recorded: false as const, reason: "error" as const };
+      }
+
+      const capCurrency: string | null = partner.get("cap.currency") ?? null;
+      if (capCurrency && capCurrency !== currency) {
+        console.error("[referral] Cap/terms currency mismatch:", slug);
+        return { recorded: false as const, reason: "currency_mismatch" as const };
+      }
+
+      const accrued: number = partner.get("counters.accruedAmount") ?? 0;
+      const cap: number =
+        partner.get("cap.totalAmount") ?? Number.MAX_SAFE_INTEGER;
+      if (accrued + amount > cap) {
+        return { recorded: false as const, reason: "capped" as const };
+      }
+
+      tx.create(eventRef, {
+        partnerSlug: slug,
+        uid,
+        txId,
+        planId,
+        amount,
+        currency,
+        basis: {
+          kind: "renewal",
+          percent: RENEWAL_SHARE_PERCENT,
+          chargeAmount: charge.amount,
+        },
+        renewedAt: Timestamp.now(),
+        payoutId: null,
+        status: "accrued",
+      });
+
+      tx.update(partnerRef, {
+        "counters.renewals": FieldValue.increment(1),
+        "counters.accruedAmount": FieldValue.increment(amount),
+      });
+
+      return {
+        recorded: true as const,
+        partnerSlug: slug,
+        amount,
+        currency,
+      };
+    });
+  } catch (error) {
+    console.error("[referral] Renewal share failed:", uid, txId, error);
     return { recorded: false, reason: "error" };
   }
 }

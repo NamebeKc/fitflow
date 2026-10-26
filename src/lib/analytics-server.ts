@@ -46,7 +46,12 @@ export type ServerAnalyticsEvent =
   // a user to cancel. A trial that doesn't convert simply expires —
   // visible as `trial_started` with no matching `trial_converted`
   // within 7 days, or explicitly as this event.
-  | "entitlement_denied";
+  | "entitlement_denied"
+  // A trainer's 10% on a renewal, accrued. Fired only when the share
+  // was actually recorded, so the count is of money owed and not of
+  // renewals that happened to belong to a partner — most do not, and
+  // one whose client has disconnected deliberately pays nothing.
+  | "partner_renewal_share_accrued";
 
 let client: PostHog | null = null;
 

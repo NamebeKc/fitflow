@@ -28,6 +28,8 @@ import {
   intensityLabel,
   type WorkoutEntry,
 } from "@/lib/workouts";
+import { loadAssignments } from "@/lib/coach-link-admin";
+import { shiftISO, type CoachAssignment } from "@/lib/coach-link";
 
 /**
  * ── THE COACH'S REAL BRAIN ──────────────────────────────────────────
@@ -206,6 +208,25 @@ export async function POST(request: Request) {
     ? (body.timeZone as string)
     : "UTC";
 
+  /*
+   * ── WORK A HUMAN TRAINER HAS SET ─────────────────────────────────
+   * Three days, in the user's own zone: today and the next two. Not
+   * the whole week, because the coach only needs to know what it must
+   * not contradict and what it should help them get to.
+   *
+   * `loadAssignments` swallows its own failures and returns an empty
+   * map, which is the right degradation: a coach that has lost sight
+   * of the trainer's plan still answers, it just answers as though
+   * there were none. Failing the request instead would break chat for
+   * a feature almost no user has.
+   */
+  const todayForUser = todayInZone(timeZone);
+  const assignments = await loadAssignments(uid, [
+    todayForUser,
+    shiftISO(todayForUser, 1),
+    shiftISO(todayForUser, 2),
+  ]);
+
   // ── Stream Claude's reply ─────────────────────────────────────────
   const encoder = new TextEncoder();
 
@@ -270,7 +291,12 @@ export async function POST(request: Request) {
             },
             {
               type: "text" as const,
-              text: buildUserContext(profile, workouts, timeZone),
+              text: buildUserContext(
+                profile,
+                workouts,
+                timeZone,
+                assignments,
+              ),
             },
           ],
           messages: conversation,
@@ -881,10 +907,84 @@ function buildStaticRules(): string {
  * Everything specific to this user and this moment. Never cached —
  * it changes with each session logged and each day that passes.
  */
+/**
+ * ── WHO OWNS THE SESSION WHEN A HUMAN IS INVOLVED ───────────────────
+ * The trainer does, and this block is where that is settled.
+ *
+ * The ownership question is real: `users/{uid}/plans/{date}` is the
+ * AI's prescription and `users/{uid}/assignments/{date}` is the
+ * trainer's, and both render as a one-tap logging card. If the model
+ * also emitted a plan block for an assigned day the user would see
+ * two cards for one session, log one of them, and the trainer's
+ * dashboard would show the work they set as not done.
+ *
+ * So the resolution is stated rather than implied: on a day a human
+ * coach has set work, the model is a second pair of eyes and not a
+ * second programmer. It explains, adapts around the person's week,
+ * warns about safety — and emits no block, because a loggable card
+ * for that day already exists.
+ *
+ * THE SAFETY OVERRIDE IS NOT RELAXED BY ANY OF THIS. A trainer who
+ * has prescribed something dangerous for this person gets
+ * contradicted, plainly, to the person's face. Deferring to a human
+ * coach on preference is good manners; deferring on safety would make
+ * this the one surface in the app where the safety rules have an
+ * exception, and it does not get one.
+ */
+function buildAssignmentContext(
+  assignments: Map<string, CoachAssignment>,
+  today: string,
+): string | null {
+  if (assignments.size === 0) return null;
+
+  const dates = Array.from(assignments.keys()).sort();
+  const trainerName = assignments.get(dates[0])!.trainerName;
+
+  const lines: string[] = [
+    "THEIR HUMAN TRAINER HAS SET WORK:",
+    `• ${trainerName} is this user's trainer, and they chose to connect their training log to them. ${trainerName} can see what they log and sets their sessions.`,
+    "",
+  ];
+
+  for (const date of dates) {
+    const assignment = assignments.get(date)!;
+    lines.push(
+      `${relativeDayLabel(date, today).toUpperCase()} (${date}) — "${assignment.title}"`,
+      `• ${activityLabel(assignment.activity)}, about ${assignment.estimatedMinutes} minutes, ${intensityLabel(assignment.intensity).toLowerCase()} effort.`,
+    );
+    for (const exercise of assignment.exercises) {
+      lines.push(
+        `• ${exercise.name} — ${exercise.prescription}${
+          exercise.note ? ` (${exercise.note})` : ""
+        }`,
+      );
+    }
+    if (assignment.note) {
+      lines.push(`• ${trainerName} said: "${assignment.note}"`);
+    }
+    lines.push("");
+  }
+
+  lines.push(
+    "HOW TO TREAT THIS — READ CAREFULLY:",
+    `• On a day listed above, ${trainerName}'s session IS the session. Your job is to help them do it well, not to design an alternative.`,
+    "• DO NOT emit a plan block for any date listed above. The app already shows them a tappable card for it; a second card would mean two prescriptions for one day and the trainer would see their session as not done.",
+    "• You may and should: explain the movements, give form cues, suggest a warm-up, say how to fit it around their week, and answer questions about it.",
+    `• If they do not have the equipment a movement needs, name a substitution AND tell them to mention it to ${trainerName}, so next week's session fits what they actually have.`,
+    `• If they want to move the session to a different day, help them plan that and tell them to let ${trainerName} know. Do not quietly reprogram the week.`,
+    `• Do not criticise ${trainerName}'s programming on grounds of preference or style. If you would have done it differently, that is not a reason to say so.`,
+    "• SAFETY IS THE EXCEPTION, AND IT IS ABSOLUTE. If a prescribed movement is contraindicated for this person — an injury they have told you about, a load far beyond anything in their log, a movement unsafe at their age or condition — say so plainly, give the safer version, and tell them to speak to their trainer before doing it. Every safety rule in this prompt applies here without modification.",
+    "• On a day NOT listed above, you program as normal, including a plan block.",
+  );
+
+  return lines.join("\n");
+}
+
 function buildUserContext(
   profile: UserProfile | null,
   workouts: WorkoutEntry[],
   timeZone: string,
+  assignments: Map<string, CoachAssignment>,
 ): string {
   const today = todayInZone(timeZone);
   const weekday = weekdayInZone(timeZone);
@@ -905,6 +1005,12 @@ function buildUserContext(
       "• If the user has not trained in several days, acknowledge the gap without judgement and make restarting easy.",
     ].join("\n"),
   );
+
+  // Only present for the small number of users a human trainer is
+  // actually coaching, which is why the rules sit here rather than in
+  // the cached static block: nobody else pays for the tokens.
+  const assignmentContext = buildAssignmentContext(assignments, today);
+  if (assignmentContext) sections.push(assignmentContext);
 
   // Coaching voice, goal parameters and age calibration are per-user,
   // so they live here rather than in the cached half.

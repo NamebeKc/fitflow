@@ -3,6 +3,7 @@ import type { DocumentSnapshot } from "firebase-admin/firestore";
 
 import {
   PARTNER_PAYOUT_MINIMUM,
+  RENEWAL_SHARE_PERCENT,
   SHARE_BAND_DISPLAY,
 } from "@/lib/partner-terms";
 
@@ -71,6 +72,28 @@ export interface PartnerStats {
    * arrived, rather than concluding it never will.
    */
   payoutMinimum: number;
+  /**
+   * Renewals this partner has earned a share of.
+   *
+   * SEPARATE FROM `conversions` on purpose. A conversion is a client
+   * won; a renewal is a client KEPT, and they are different pieces of
+   * work paid at different rates. One combined number would hide the
+   * only thing this metric is for — showing a trainer that the people
+   * they coach are still here.
+   */
+  renewals: number;
+  /** The share of each renewal, while the coaching connection is live. */
+  renewalSharePercent: number;
+  /**
+   * Whether this partner has opted in to coaching their referrals.
+   *
+   * Drives the dashboard's Clients tab and, on the trainee's side,
+   * whether the connection prompt is ever shown. Off until the trainer
+   * turns it on — most partners share a link and are not coaches, and
+   * their referred users must never be asked to share a training log
+   * with someone who never offered to read it.
+   */
+  coachingEnabled: boolean;
   capTotal: number | null;
 }
 
@@ -120,6 +143,9 @@ export function buildPartnerStats(
       PARTNER_PAYOUT_MINIMUM[
         ((terms.currency as string) === "USD" ? "USD" : "NGN")
       ],
+    renewals: counters.renewals ?? 0,
+    renewalSharePercent: RENEWAL_SHARE_PERCENT,
+    coachingEnabled: snapshot.get("coaching.enabled") === true,
     capTotal: cap?.totalAmount ?? null,
   };
 }

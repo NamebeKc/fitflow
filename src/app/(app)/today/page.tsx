@@ -10,6 +10,8 @@ import { track } from "@/lib/analytics";
 import { TrialBanner } from "@/components/billing/TrialBanner";
 import { TabGuide } from "@/components/onboarding/TabGuide";
 import { BaselinePrompt } from "@/components/onboarding/BaselinePrompt";
+import { AssignmentBoard } from "@/components/coach/AssignmentBoard";
+import { CoachConnectPrompt } from "@/components/coach/CoachConnectPrompt";
 import { CoachQuickActions } from "@/components/dashboard/CoachQuickActions";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { WeeklySummary } from "@/components/dashboard/WeeklySummary";
@@ -96,6 +98,18 @@ export default function DashboardPage() {
           answered. See BaselinePrompt for why it isn't in onboarding. */}
       {!isLoading && profile && (
         <BaselinePrompt workoutCount={workouts?.length ?? 0} />
+      )}
+
+      {/* Asked once, server-side, and only of someone whose referring
+          trainer has opted in to coaching. Renders null for everyone
+          else — which is almost everyone. */}
+      {!isLoading && profile && <CoachConnectPrompt />}
+
+      {/* Above the weekly summary deliberately: work someone else is
+          expecting of you today outranks a report on last week.
+          Renders null when no trainer has set anything. */}
+      {!isLoading && profile && (
+        <AssignmentBoard workouts={workouts ?? []} />
       )}
 
       {(isLoading || needsOnboarding) && <DashboardSkeleton />}

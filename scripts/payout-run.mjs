@@ -77,6 +77,19 @@ function db() {
 const money = (amount, currency) =>
   `${currency} ${Number(amount).toLocaleString()}`;
 
+/**
+ * When a ledger row was earned, whichever ledger it came from.
+ *
+ * `referralEvents` stamps `convertedAt`; `referralRenewals` stamps
+ * `renewedAt`. One accessor rather than a conditional at every use,
+ * so adding a third ledger later changes one function.
+ */
+const accruedAt = (doc) =>
+  doc.get("convertedAt")?.toDate?.() ?? doc.get("renewedAt")?.toDate?.() ?? null;
+
+/** True for a renewal row, which has no `convertedAt`. */
+const isRenewal = (doc) => doc.get("basis.kind") === "renewal";
+
 /* ── The run ──────────────────────────────────────────────────────── */
 
 /*
@@ -100,26 +113,53 @@ const PAYOUT_MINIMUM = {
 async function run({ dryRun, periodEnd, ignoreMinimum }) {
   const store = db();
 
-  // Needs the composite index in firestore.indexes.json:
-  // referralEvents — status ASC, convertedAt ASC.
-  const snapshot = await store
-    .collection("referralEvents")
-    .where("status", "==", "accrued")
-    .where("convertedAt", "<=", Timestamp.fromDate(periodEnd))
-    .get();
+  /*
+   * ── TWO LEDGERS, ONE PAYOUT ───────────────────────────────────────
+   * `referralEvents` holds the one-time share of a client's first
+   * payment. `referralRenewals` holds the 10% a trainer earns on each
+   * renewal while they are still coaching that client.
+   *
+   * BOTH MUST BE READ HERE. Both increment
+   * `partners.counters.accruedAmount`, which is what the partner
+   * dashboard shows as owed — so a payout run that swept only one of
+   * them would pay less than the dashboard promised, for ever, and the
+   * gap would grow with every renewal. The dashboard is the published
+   * number; this script has to settle all of it.
+   *
+   * Each needs its own composite index (status ASC, timestamp ASC) —
+   * see firestore.indexes.json. The timestamp field differs by
+   * collection, which is why `accruedAt` below normalises it rather
+   * than every later line reaching for `convertedAt`.
+   */
+  const [conversions, renewals] = await Promise.all([
+    store
+      .collection("referralEvents")
+      .where("status", "==", "accrued")
+      .where("convertedAt", "<=", Timestamp.fromDate(periodEnd))
+      .get(),
+    store
+      .collection("referralRenewals")
+      .where("status", "==", "accrued")
+      .where("renewedAt", "<=", Timestamp.fromDate(periodEnd))
+      .get(),
+  ]);
 
-  if (snapshot.empty) {
+  const rows = [...conversions.docs, ...renewals.docs];
+
+  if (rows.length === 0) {
     console.log("Nothing accrued up to", periodEnd.toISOString().slice(0, 10));
     return;
   }
 
   const byPartner = new Map();
-  for (const doc of snapshot.docs) {
+  for (const doc of rows) {
     const slug = doc.get("partnerSlug");
     byPartner.set(slug, [...(byPartner.get(slug) ?? []), doc]);
   }
 
-  console.log("\npartner,conversions,total,currency,earliest,latest");
+  console.log(
+    "\npartner,rows,first_payments,renewals,total,currency,earliest,latest",
+  );
 
   for (const [slug, events] of byPartner) {
     const total = events.reduce((sum, e) => sum + (e.get("amount") ?? 0), 0);
@@ -150,7 +190,7 @@ async function run({ dryRun, periodEnd, ignoreMinimum }) {
     if (partner.get("payoutApproved") === false) {
       console.error(
         `\n!! ${slug}: ${money(total, currency)} accrued over ` +
-          `${events.length} conversion(s), NOT APPROVED FOR PAYOUT — skipped.\n` +
+          `${events.length} ledger row(s), NOT APPROVED FOR PAYOUT — skipped.\n` +
           `   Review, then: node scripts/partner-add.mjs --slug ${slug} --approve`,
       );
       continue;
@@ -188,14 +228,16 @@ async function run({ dryRun, periodEnd, ignoreMinimum }) {
     }
 
     const times = events
-      .map((e) => e.get("convertedAt")?.toDate?.())
+      .map((e) => accruedAt(e))
       .filter(Boolean)
       .sort((a, b) => a - b);
     const earliest = times[0]?.toISOString().slice(0, 10) ?? "";
     const latest = times[times.length - 1]?.toISOString().slice(0, 10) ?? "";
 
+    const renewalRows = events.filter((e) => isRenewal(e)).length;
     console.log(
-      `${slug},${events.length},${total},${currency},${earliest},${latest}`,
+      `${slug},${events.length},${events.length - renewalRows},` +
+        `${renewalRows},${total},${currency},${earliest},${latest}`,
     );
 
     if (dryRun) continue;
@@ -217,6 +259,16 @@ async function run({ dryRun, periodEnd, ignoreMinimum }) {
       periodStart: Timestamp.fromDate(periodStart),
       periodEnd: Timestamp.fromDate(periodEnd),
       eventIds: events.map((e) => e.id),
+      /*
+       * Full paths as well as ids, because the ids are no longer
+       * unique across the set: a payout now settles rows from
+       * `referralEvents` AND `referralRenewals`, and reconciling it
+       * months later from ids alone would mean guessing which
+       * collection each came from.
+       */
+      eventPaths: events.map((e) => e.ref.path),
+      firstPaymentRows: events.filter((e) => !isRenewal(e)).length,
+      renewalRows: events.filter((e) => isRenewal(e)).length,
       totalAmount: total,
       currency,
       status: "pending",

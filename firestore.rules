@@ -21,6 +21,7 @@ rules_version = '2';
 //   screenings/{id}                  screenings.ts     read (published only)
 //   users/{uid}/messages             chat.ts           read + write
 //   users/{uid}/plans                plans.ts          read + write
+//   users/{uid}/assignments          assignments.ts    read only
 //   users/{uid}/billing/subscription subscription.ts   read only
 //   users/{uid}/usage/{yyyy-mm}      ops/usage.ts      server only
 //
@@ -80,6 +81,22 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      // Work a human trainer has set, written by /api/coach/assign
+      // through the Admin SDK after it re-checks the consent record.
+      //
+      // READ-ONLY TO THE OWNER, and that asymmetry is the point. An
+      // assignment is a statement about what somebody ELSE
+      // prescribed: a client who could write their own could show
+      // their trainer a session the trainer never set, which turns
+      // the trainer's dashboard into fiction. What the client
+      // controls is their log — self-reported, and described to the
+      // trainer as self-reported — and whether the coaching
+      // connection exists at all.
+      match /assignments/{date} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       // Written by the server only. A client that can write its own
       // billing document can grant itself a subscription; it needs to
       // read it to render trial state, and nothing more.
@@ -123,6 +140,31 @@ service cloud.firestore {
     // referralEvents: these decide who gets paid, and a field a user
     // can write is a field a user can forge.
     match /referralPending/{pendingId} {
+      allow read, write: if false;
+    }
+
+    // The 10% a trainer earns on each renewal while they are still
+    // coaching that client. Same reasoning as referralEvents: these
+    // decide who gets paid, and a field a user can write is a field a
+    // user can forge.
+    match /referralRenewals/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ── Consent to be coached ─────────────────────────────────────
+    //
+    // Who may see whose training log. Server-only in BOTH directions,
+    // which is stricter than it first looks: the trainee cannot write
+    // their own consent record either.
+    //
+    // WHY NOT LET THE OWNER WRITE THEIR OWN. Because the document is
+    // keyed `{partnerSlug}__{uid}` and a client-writable path would
+    // let anyone create a connected link naming any partner —
+    // attaching themselves to a trainer who never referred them, and
+    // (once the renewal share reads this record) directing 10% of
+    // their own subscription at a stranger. /api/coach-link checks
+    // the attribution before writing. There is no browser path.
+    match /coachLinks/{linkId} {
       allow read, write: if false;
     }
 

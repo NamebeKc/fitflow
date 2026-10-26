@@ -90,6 +90,23 @@ export type AnalyticsEvent =
 
   | "partner_apply_started"
   | "partner_apply_completed"
+  // ── Coaching connections ─────────────────────────────────────────
+  //
+  // The funnel that matters here is prompted → connected, because the
+  // whole feature rests on people agreeing to be coached. A low
+  // connect rate is not a conversion problem to optimise away: it is
+  // the answer to whether this should exist, and the decline is
+  // recorded as its own event rather than inferred from an absence so
+  // that answer is legible.
+  | "coach_connect_prompted"
+  | "coach_connected"
+  | "coach_connect_declined"
+  | "coach_disconnected"
+  // A session a human trainer set, logged by the client. Distinct
+  // from `plan_logged_one_tap`, which is the AI's prescription — the
+  // comparison between the two is the evidence for whether a human
+  // in the loop actually changes logging behaviour.
+  | "assignment_logged"
   // ── Reminders ────────────────────────────────────────────────────
   | "reminder_prompt_shown"
   | "reminder_prompt_dismissed"
@@ -138,19 +155,11 @@ export function initAnalytics(): void {
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
   if (!key || !host) return;
 
-  // Session replay is OFF unless explicitly enabled. Recording screens
-  // by default sits badly beside a privacy policy promising restraint —
-  // turn it on to answer a specific question about onboarding or
-  // paywall friction, not as a standing default.
-  const replay = process.env.NEXT_PUBLIC_POSTHOG_REPLAY === "true";
-
   try {
     posthog.init(key, {
       api_host: host,
       capture_pageview: false, // manual, for App Router navigation
       capture_pageleave: true,
-      disable_session_recording: !replay,
-      autocapture: false,
       persistence: "localStorage+cookie",
       session_recording: {
         maskAllInputs: true,

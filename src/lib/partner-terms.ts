@@ -27,16 +27,25 @@ import {
  * annual subscribers are also the ones who are still here in month
  * three, so it points the channel at the customers worth having.
  *
- * ── ONE PAYMENT PER CLIENT, NOT A MONTHLY SHARE ─────────────────────
- * The single most important line in this file, because the first
- * draft of the marketing copy promised the opposite three times.
- * `recordReferralConversion` is called from `/api/billing/verify` —
- * the return from checkout, the FIRST charge — and the ledger event
- * is keyed `referralEvents/{slug}__{uid}`, so a second bounty for the
- * same client is refused by the database. There is no renewal hook.
- * On an annual plan the trainer earns 30% of year one, and nothing in
- * year two. Any copy promising "every month they stay" describes
- * software that does not exist.
+ * ── TWO SHARES, AND THEY ARE NOT THE SAME DEAL ──────────────────────
+ * The first-payment share below is paid ONCE per client, keyed
+ * `referralEvents/{slug}__{uid}`, so a second bounty for the same
+ * client is refused by the database however many times the payment
+ * path runs.
+ *
+ * A SECOND, SMALLER SHARE WAS ADDED ON RENEWALS — see
+ * `RENEWAL_SHARE_PERCENT` near the bottom of this file. It is 10%, it
+ * is keyed per Flutterwave transaction, and it is paid only while the
+ * trainee's coaching connection is live. That is a deliberate
+ * distinction and not a softening: the 30% buys an introduction, the
+ * 10% buys continuing work, and a trainer who stops coaching stops
+ * earning it the moment their client disconnects.
+ *
+ * WHAT STILL MUST NOT BE WRITTEN IN MARKETING COPY. "A share every
+ * month they stay" is still false, because a trainer who is not
+ * connected to that client earns nothing on the renewal. The honest
+ * sentence is "a share every month you keep coaching them", and the
+ * first draft of /trainers promised the former three times.
  *
  * Overridable by env so a rate change needs no deploy — but the
  * public page reads this same constant, so an override nobody matches
@@ -282,6 +291,63 @@ export const PARTNER_PAYOUT_MINIMUM: Record<PartnerCurrency, number> = {
     return Number.isFinite(raw) && raw >= 0 ? raw : 50;
   })(),
 };
+
+/**
+ * ── THE RENEWAL SHARE: 10% OF EVERY RENEWAL, WHILE THE COACHING LASTS
+ *
+ * The first-payment share above pays for an INTRODUCTION. This pays
+ * for WORK, and the distinction is the whole design.
+ *
+ * WHY A RENEWAL SHARE EXISTS AT ALL. The pilot's finding was blunt:
+ * the retention mechanism in weeks one and two was a human being
+ * paying attention, not the product — the WhatsApp group and the
+ * founder's presence in it. See claude/adimfit-pilot-cohort-analysis.md.
+ * A one-time bounty buys a signup and then stops caring what happens
+ * to it, which is exactly the wrong incentive against a product whose
+ * problem is month-two churn. A trainer who earns from month seven has
+ * a reason to still be coaching in month six.
+ *
+ * WHY IT IS CONDITIONAL ON A LIVE COACHING CONNECTION.
+ * `recordRenewalShare` pays only while `coachLinks/{slug}__{uid}` is
+ * `connected` — which the TRAINEE controls and can end with one tap.
+ * An unconditional recurring share would be a perpetuity on a single
+ * link click: a trainer who shared a link in 2026 and never spoke to
+ * the person again would still be drawing 10% in 2029, and the
+ * channel's incentive would go back to acquisition the moment the
+ * cheque became automatic. Tying it to a connection the client can
+ * sever makes the trainee the judge of whether coaching is still
+ * happening, which is the only honest referee available.
+ *
+ * ── WHAT IT COSTS, AT MEASURED COGS ─────────────────────────────────
+ * Serving an active user measures at about ₦558/month (US$0.36) —
+ * from `usageDaily`, not the PRD's stale $2.00–2.50 estimate. A
+ * monthly client at ₦7,900 held for twelve months:
+ *
+ *   gross                                    ₦94,800
+ *   first-payment share (30% of month one)  −₦2,370
+ *   renewal share (10% × 11 renewals)       −₦8,690
+ *   serving cost (12 × ₦558)                −₦6,696
+ *   net                                      ₦77,044   (81% margin)
+ *
+ * The trainer earns ₦11,060 of ₦94,800 — 11.7%. Twenty retained
+ * monthly clients is ₦15,800/month to the trainer, which is a real
+ * second income in Lagos and still leaves four fifths of the revenue.
+ *
+ * 10% RATHER THAN MORE, because the first-payment share is already
+ * 30% and the two stack. Rather than less, because a figure a trainer
+ * cannot feel is a figure that changes no behaviour, and behaviour is
+ * the entire point of paying it.
+ *
+ * NOT GATED BY `PARTNER_QUALIFY_DAYS`. A renewal is by definition a
+ * client who completed a full paid period, so the refund and
+ * chargeback window the qualifying period exists to cover has already
+ * closed. Waiting another thirty days would withhold money for a risk
+ * that is no longer there.
+ */
+export const RENEWAL_SHARE_PERCENT = (() => {
+  const raw = Number(process.env.PARTNER_RENEWAL_SHARE_PERCENT);
+  return Number.isFinite(raw) && raw > 0 && raw <= 100 ? raw : 10;
+})();
 
 export function formatPartnerMoney(
   amount: number,

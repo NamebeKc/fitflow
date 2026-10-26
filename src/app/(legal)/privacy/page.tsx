@@ -6,19 +6,21 @@ import { LegalPage, List, Section } from "@/components/legal/LegalPage";
 export const metadata: Metadata = {
   title: "Privacy Policy — AdimFit",
   description:
-    "What AdimFit collects, why, and who can see it. Your training log is visible to you alone: no employer, gym or trainer can see what you logged.",
+    "What AdimFit collects, why, and who can see it. Your training log is visible to you alone unless you connect a trainer to it yourself — and no employer or gym can see it at all.",
 };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="September 2026">
+    <LegalPage title="Privacy Policy" updated="October 2026">
       <Section heading="The short version">
         <p>
           AdimFit stores what you tell it about your training so your coach
           can give advice built on your own history. Your training log is
-          visible to you alone — no employer, gym or trainer can see what
-          you logged. We do not sell your data, we do not show
-          advertising, and you can delete everything at any time.
+          visible to you alone, unless you yourself connect a personal
+          trainer to it — which you are asked about once, by name, and can
+          undo in one tap. No employer and no gym can see what you logged,
+          with or without your agreement. We do not sell your data, we do
+          not show advertising, and you can delete everything at any time.
         </p>
         <p>
           This page explains the detail. It applies to AdimFit, operated by{" "}
@@ -33,32 +35,54 @@ export default function PrivacyPage() {
 
       <Section heading="Who can see your training log">
         <p>
-          You, and nobody else. Your workout log, your coach
-          conversations and your training profile are visible to your own
-          account only. This is stated here plainly rather than left to be
+          You, and nobody else — unless you decide otherwise about one
+          specific person. Your workout log, your coach conversations and
+          your training profile are visible to your own account only, and
+          the single exception is a personal trainer you connect to
+          yourself. This is stated here plainly rather than left to be
           inferred, because it is the promise the rest of this page exists
-          to support — and because it is the one claim we make elsewhere
-          that you should be able to hold us to in writing.
+          to support.
         </p>
         <List
           items={[
             <>
               <strong className="font-medium text-ink">
-                No employer, gym or trainer can see what you logged.
+                No employer and no gym can see what you logged.
               </strong>{" "}
-              There is no mechanism in AdimFit for granting anyone a view
-              of another person&apos;s sessions. No coach dashboard, no gym
-              portal, no employer report that names an individual. The
-              feature does not exist to be switched on.
+              Not with your agreement and not without it. There is no gym
+              portal and no employer report that names an individual. That
+              feature does not exist to be switched on, and the exception
+              below cannot be used to build one: a connection can only be
+              opened by you, for one named trainer, and only one who
+              referred you.
             </>,
             <>
               <strong className="font-medium text-ink">
-                Referral partners see counts, not people.
+                A trainer you connect to can see your sessions — if you say
+                yes.
+              </strong>{" "}
+              If you joined through a personal trainer&apos;s referral link
+              and that trainer offers coaching, you are asked once whether
+              to connect. The question lists exactly what they would see
+              before you answer. Saying no is final and we do not ask
+              again. If you say yes, they see the name you choose, which
+              days you logged a session and what you logged, and your
+              goal, training location and equipment — so they can set your
+              sessions. They do not see your email address, your weight,
+              your height, your body measurements, your blood pressure, or
+              anything you say to your AI coach. You can end it at any time
+              from your profile and it stops immediately.
+            </>,
+            <>
+              <strong className="font-medium text-ink">
+                Referral partners who are not coaching you see counts, not
+                people.
               </strong>{" "}
               A trainer or creator who refers members sees how many people
               followed their link, how many created an account, how many
-              subscribed, and what they have earned. They do not see who
-              those people are, and they never see a training log — no
+              subscribed, and what they have earned. Unless you have
+              connected to them as described above, they do not see who
+              those people are and they never see a training log — no
               name, no email address, no session.
             </>,
             <>
@@ -73,9 +97,9 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          Three ordinary limits apply, and they are the same ones that
-          apply to any service that stores anything. The providers listed
-          under{" "}
+          Three ordinary limits apply on top of that, and they are the same
+          ones that apply to any service that stores anything. The
+          providers listed under{" "}
           <strong className="font-medium text-ink">
             Who else processes it
           </strong>{" "}
@@ -84,8 +108,8 @@ export default function PrivacyPage() {
           service requires it — investigating a fault you report, for
           example — and we keep that access to what the task needs. And we
           would comply with a valid legal demand, as we are obliged to.
-          None of the three is a route by which an employer, a gym or a
-          trainer sees your sessions.
+          None of the three is a route by which an employer or a gym sees
+          your sessions.
         </p>
       </Section>
 
@@ -193,6 +217,21 @@ export default function PrivacyPage() {
           These providers may store and process data outside your country,
           including in the United States and Europe. We do not sell your
           data or share it with advertisers or data brokers.
+        </p>
+        <p>
+          A personal trainer you have connected to is{" "}
+          <strong className="font-medium text-ink">
+            not one of these providers
+          </strong>
+          . They are a separate recipient of a narrow slice of your data,
+          they act on their own account rather than on our instructions,
+          and nothing reaches them until you have said yes to the question
+          described under{" "}
+          <strong className="font-medium text-ink">
+            Who can see your training log
+          </strong>
+          . We are not responsible for what a trainer does with what they
+          see; if that concerns you, do not connect, or disconnect.
         </p>
       </Section>
 

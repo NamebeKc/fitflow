@@ -53,3 +53,8 @@ marketing/**/*.zip
 # delete files, so `next build` cannot clean .next itself. It is moved
 # aside instead, and these are safe to delete from Windows.
 .next-trash-*
+.env.local
+
+# Tarball staged to the cloud container for typecheck/build — see
+# the build note in the deployment runbook. Never committed.
+.buildstage/

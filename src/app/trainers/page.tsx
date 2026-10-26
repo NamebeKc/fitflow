@@ -10,6 +10,7 @@ import {
   PARTNER_ATTRIBUTION_DAYS,
   PARTNER_PAYOUT_MINIMUM,
   PARTNER_QUALIFY_DAYS,
+  RENEWAL_SHARE_PERCENT,
   SHARE_BAND_DISPLAY,
   shareExample,
 } from "@/lib/partner-terms";
@@ -25,14 +26,21 @@ import { OG_IMAGE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
  * WHAT CHANGED FROM THE FIRST DRAFT OF THIS COPY, AND WHY IT MATTERED.
  * It promised recurring income in three places — "adds to your
  * monthly income", "a share every month they stay", "steady monthly
- * income instead of the month-to-month chase". The ledger pays once
- * per client: `recordReferralConversion` runs from the checkout
- * return and the event id `{slug}__{uid}` makes a second payment
- * impossible. Publishing that copy would have been a promise broken
- * in month two, to the exact people whose word the channel depends
- * on.
+ * income instead of the month-to-month chase" — when the ledger paid
+ * once per client and had no renewal hook at all. Publishing it would
+ * have been a promise broken in month two, to the exact people whose
+ * word the channel depends on.
  *
- * The honest version is not weaker, because the share is a
+ * THERE IS NOW A RENEWAL SHARE, AND IT IS STILL NOT THAT PROMISE.
+ * `RENEWAL_SHARE_PERCENT` pays a trainer on every renewal, but only
+ * while their client is still connected to them inside the app — a
+ * connection the CLIENT controls and can end in one tap. So the
+ * honest sentence is "a share every month you keep coaching them",
+ * never "a share every month they stay". The difference is a month of
+ * work versus a link clicked once, and a trainer who reads the second
+ * sentence and experiences the first stops trusting the page.
+ *
+ * The first payment is still the larger number, and it is still a
  * percentage: {PARTNER_SHARE_PERCENT}% of an annual subscription is
  * worth six months of a monthly one, so "push the annual plan" is a
  * better pitch than "earn a trickle forever" and it is true.
@@ -77,7 +85,7 @@ export const revalidate = 86400;
 const BENEFITS = [
   {
     title: "Earn from the clients you cannot bill this month",
-    body: "Every client who subscribes through your link pays you a share of what they pay us, whether you trained them that week or not. There is no cap on how many, and no limit on how long you keep referring.",
+    body: "Every client who subscribes through your link pays you a share of what they pay us, whether you trained them that week or not. Keep coaching them inside AdimFit and you keep a share of every renewal too. There is no cap on how many, and no limit on how long you keep referring.",
   },
   {
     title: "Accountability that runs while you are off the clock",
@@ -160,11 +168,14 @@ export default function TrainersPage() {
               </dl>
 
               <p className="mt-4 max-w-md text-[13px] leading-relaxed text-ink-muted">
-                One payment per client, on their first subscription — not a
-                monthly share. Which is why it is worth talking them onto the
-                annual plan: it pays over four times the monthly conversion.
-                Confirmed once your client has been subscribed{" "}
-                {PARTNER_QUALIFY_DAYS} days.
+                That is the first payment, which is why it is worth talking
+                them onto the annual plan: it pays over four times the monthly
+                conversion. Confirmed once your client has been subscribed{" "}
+                {PARTNER_QUALIFY_DAYS} days. After that you keep{" "}
+                <span className="text-ink">
+                  {RENEWAL_SHARE_PERCENT}% of every renewal
+                </span>{" "}
+                for as long as you are still coaching them in the app.
               </p>
 
               <ul className="mt-10 space-y-7">
@@ -219,7 +230,7 @@ export default function TrainersPage() {
               How the revenue share works
             </h2>
 
-            <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 {
                   step: "01",
@@ -234,12 +245,17 @@ export default function TrainersPage() {
                 {
                   step: "03",
                   title: "They subscribe, you earn",
-                  body: `${annual.percent}% of an annual first payment (${annual.earns}) or ${monthly.percent}% of a monthly one (${monthly.earns}). Once per client.`,
+                  body: `${annual.percent}% of an annual first payment (${annual.earns}) or ${monthly.percent}% of a monthly one (${monthly.earns}).`,
                 },
                 {
                   step: "04",
+                  title: "Coach them, keep earning",
+                  body: `Turn coaching on and your clients are asked whether to connect. While one is connected you see which days they trained, set their sessions from your dashboard, and keep ${RENEWAL_SHARE_PERCENT}% of every renewal they pay.`,
+                },
+                {
+                  step: "05",
                   title: `Confirmed at ${PARTNER_QUALIFY_DAYS} days`,
-                  body: `Your dashboard shows views, signups, conversions and what you are owed. Transfers go out monthly once your balance reaches ${formatPartnerMoney(
+                  body: `Your dashboard shows views, signups, conversions, renewals and what you are owed. Transfers go out monthly once your balance reaches ${formatPartnerMoney(
                     PARTNER_PAYOUT_MINIMUM.NGN,
                     "NGN",
                   )}.`,
@@ -270,9 +286,24 @@ export default function TrainersPage() {
               </h3>
               <ul className="mt-4 space-y-3 text-[14px] leading-relaxed text-ink-muted">
                 <li>
-                  <span className="text-ink">It is one payment per client</span>
-                  , on their first subscription. If they renew next year, that
-                  renewal does not pay again.
+                  <span className="text-ink">
+                    The renewal share depends on you still coaching them.
+                  </span>{" "}
+                  Your client decides whether to connect their training to you,
+                  and can disconnect whenever they like. While they are
+                  connected you earn {RENEWAL_SHARE_PERCENT}% of every renewal;
+                  once they are not, renewals pay nothing. This is not a
+                  trailing commission on a link someone clicked a year ago.
+                </li>
+                <li>
+                  <span className="text-ink">
+                    You will not see everyone you refer.
+                  </span>{" "}
+                  Only the clients who agree, and never their email, their
+                  weight, their measurements or anything they say to their AI
+                  coach. You see which days they logged a session and what they
+                  logged — self-reported, because AdimFit has nothing to check
+                  it against.
                 </li>
                 <li>
                   <span className="text-ink">
