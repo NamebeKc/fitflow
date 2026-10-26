@@ -55,7 +55,7 @@ export const FAQS: Faq[] = [
   {
     question: "Can my employer, gym or trainer see what I log?",
     answer:
-      "Your employer and your gym, never — with or without your agreement; where an organisation sponsors accounts it receives aggregate figures only, never an individual's activity. A personal trainer, only if you connect them yourself: if you joined through a trainer's link you are asked once, shown exactly what they would see, and can disconnect in one tap from your profile. They never see your email, your weight, your measurements or anything you say to your AI coach. AdimFit does not sell your data or share it with advertisers."
+      "Your employer, never — with or without your agreement. Where an organisation sponsors accounts it receives aggregate figures only, suppressed below ten people so nobody can be worked out by subtraction, and there is no setting that changes that. A trainer, gym or health plan can see your training only if you connect them yourself: you are asked once, shown the exact list of what they would and would not see, and can disconnect in one tap from your profile. Even connected, none of them sees your email, your weight, your measurements or anything you say to your AI coach — and a gym or health plan does not see your sets and reps either. AdimFit does not sell your data or share it with advertisers."
   },
   {
     question: "How much does AdimFit cost?",

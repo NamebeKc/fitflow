@@ -90,18 +90,28 @@ export type AnalyticsEvent =
 
   | "partner_apply_started"
   | "partner_apply_completed"
-  // ── Coaching connections ─────────────────────────────────────────
+  // ── Consent grants ───────────────────────────────────────────────
   //
-  // The funnel that matters here is prompted → connected, because the
-  // whole feature rests on people agreeing to be coached. A low
-  // connect rate is not a conversion problem to optimise away: it is
-  // the answer to whether this should exist, and the decline is
-  // recorded as its own event rather than inferred from an absence so
-  // that answer is legible.
-  | "coach_connect_prompted"
-  | "coach_connected"
-  | "coach_connect_declined"
-  | "coach_disconnected"
+  // The funnel that matters is prompted → given, because the whole
+  // feature rests on people agreeing to be seen. A low grant rate is
+  // not a conversion problem to optimise away: it is the answer to
+  // whether this should exist at all, and `kind` on the event is what
+  // lets a trainer's rate be read separately from a health plan's —
+  // they are different questions and will have different answers.
+  //
+  // The decline is its own event rather than inferred from an
+  // absence, so that answer is legible. The revoke is too: somebody
+  // who connects and then withdraws a week later is the strongest
+  // signal available that the disclosure was wider than they expected,
+  // and it must not be invisible.
+  //
+  // NO PROPERTY ON ANY OF THESE CARRIES WHAT WAS DISCLOSED. `kind`
+  // and the counterparty id only. PostHog is a third-party processor
+  // and a consent event is not a reason to send it anything new.
+  | "grant_prompted"
+  | "grant_given"
+  | "grant_declined"
+  | "grant_revoked"
   // A session a human trainer set, logged by the client. Distinct
   // from `plan_logged_one_tap`, which is the AI's prescription — the
   // comparison between the two is the evidence for whether a human

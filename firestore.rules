@@ -151,20 +151,48 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // ── Consent to be coached ─────────────────────────────────────
+    // ── Consent to be seen ────────────────────────────────────────
     //
-    // Who may see whose training log. Server-only in BOTH directions,
-    // which is stricter than it first looks: the trainee cannot write
-    // their own consent record either.
+    // Who may see whose training. One collection for a trainer, a gym
+    // and a health plan, because it is one decision — see
+    // `lib/data-grants.ts` for the scope table that decides what each
+    // kind is told.
     //
-    // WHY NOT LET THE OWNER WRITE THEIR OWN. Because the document is
-    // keyed `{partnerSlug}__{uid}` and a client-writable path would
-    // let anyone create a connected link naming any partner —
-    // attaching themselves to a trainer who never referred them, and
-    // (once the renewal share reads this record) directing 10% of
-    // their own subscription at a stranger. /api/coach-link checks
-    // the attribution before writing. There is no browser path.
-    match /coachLinks/{linkId} {
+    // SERVER-ONLY IN BOTH DIRECTIONS, which is stricter than it first
+    // looks: the member cannot write their own grant either.
+    //
+    // WHY NOT LET THE OWNER WRITE THEIR OWN. The document is keyed
+    // `{kind}__{counterpartyId}__{uid}`, so a client-writable path
+    // would let anyone create a granted record naming any
+    // counterparty — attaching themselves to a trainer who never
+    // referred them and, because the renewal share reads this record,
+    // directing 10% of their own subscription at a stranger. It would
+    // also let someone forge an `hmo` grant and claim a reward.
+    // /api/grants checks the claim first. There is no browser path.
+    //
+    // AND THERE IS NO EMPLOYER KIND. Not because this file forbids it
+    // but because `GRANT_SCOPES` has no entry for one, so the route
+    // rejects it at the door. The reasoning is in `WHY_NOT_EMPLOYERS`.
+    match /dataGrants/{grantId} {
+      allow read, write: if false;
+    }
+
+    // Gyms and health plans. A counterparty's own record — never
+    // readable by a browser, including its own staff's: the dashboard
+    // goes through an API route that checks `authUids` server-side.
+    match /organisations/{orgId} {
+      allow read, write: if false;
+    }
+
+    // Who an organisation has enrolled, which is what gives it
+    // standing to ask for a grant at all. Written by `org-add.mjs`
+    // from a member list the organisation supplies.
+    //
+    // A member must not be able to write this: an enrolment is the
+    // precondition for being ASKED, so a forgeable one would let
+    // anybody conjure a consent prompt for any organisation — and
+    // most people tap yes on anything that looks official.
+    match /orgEnrolments/{enrolmentId} {
       allow read, write: if false;
     }
 

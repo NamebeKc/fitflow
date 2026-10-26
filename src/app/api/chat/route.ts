@@ -29,7 +29,8 @@ import {
   type WorkoutEntry,
 } from "@/lib/workouts";
 import { loadAssignments } from "@/lib/coach-link-admin";
-import { shiftISO, type CoachAssignment } from "@/lib/coach-link";
+import { shiftISO } from "@/lib/data-grants";
+import type { CoachAssignment } from "@/lib/coach-link";
 
 /**
  * ── THE COACH'S REAL BRAIN ──────────────────────────────────────────

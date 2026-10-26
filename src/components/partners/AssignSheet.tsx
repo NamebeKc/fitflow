@@ -11,8 +11,8 @@ import { INTENSITIES } from "@/lib/workouts";
 import {
   COACH_ASSIGN_MAX_DATES,
   COACH_ASSIGN_MAX_EXERCISES,
-  shiftISO,
 } from "@/lib/coach-link";
+import { shiftISO } from "@/lib/data-grants";
 
 /**
  * ── THE COMPOSER ────────────────────────────────────────────────────

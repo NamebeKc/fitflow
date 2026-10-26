@@ -9,11 +9,11 @@ import {
   setCoachingEnabled,
 } from "@/lib/coach-link-admin";
 import {
-  COACH_WINDOW_MAX_DAYS,
-  defaultCoachWindow,
+  GRANT_WINDOW_MAX_DAYS,
+  defaultGrantWindow,
   shiftISO,
   validISODate,
-} from "@/lib/coach-link";
+} from "@/lib/data-grants";
 
 /**
  * ── THE TRAINER'S ROSTER ────────────────────────────────────────────
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const today = new Date().toISOString().slice(0, 10);
-  const [defaultFrom, defaultTo] = defaultCoachWindow(today);
+  const [defaultFrom, defaultTo] = defaultGrantWindow(today);
 
   const to = validISODate(url.searchParams.get("to")) ?? defaultTo;
   let from = validISODate(url.searchParams.get("from")) ?? defaultFrom;
@@ -90,7 +90,7 @@ export async function GET(request: Request) {
   // past the limit should see 92 days, not an error — and the cap is
   // what bounds the per-client fan-out in `buildCoachRoster`.
   if (from > to) from = to;
-  const earliest = shiftISO(to, -(COACH_WINDOW_MAX_DAYS - 1));
+  const earliest = shiftISO(to, -(GRANT_WINDOW_MAX_DAYS - 1));
   if (from < earliest) from = earliest;
 
   try {

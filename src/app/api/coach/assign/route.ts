@@ -7,16 +7,15 @@ import {
   clearAssignments,
   coachingEnabled,
   partnerForAuthUid,
-  resolveClientRefs,
   writeAssignments,
 } from "@/lib/coach-link-admin";
+import { resolveMemberRefs } from "@/lib/data-grants-admin";
 import {
   COACH_ASSIGN_MAX_CLIENTS,
   COACH_ASSIGN_MAX_DATES,
   COACH_ASSIGN_MAX_EXERCISES,
-  shiftISO,
-  validISODate,
 } from "@/lib/coach-link";
+import { shiftISO, validISODate } from "@/lib/data-grants";
 import { ACTIVITIES, type ActivityId } from "@/lib/profile";
 import { INTENSITIES, type IntensityId } from "@/lib/workouts";
 import type { PlanExercise } from "@/lib/plans";
@@ -54,7 +53,7 @@ const VALID_ACTIVITIES = new Set<string>(ACTIVITIES.map((a) => a.id));
 const VALID_INTENSITIES = new Set<string>(INTENSITIES.map((i) => i.id));
 
 interface AssignBody {
-  clientRefs?: unknown;
+  memberRefs?: unknown;
   dates?: unknown;
   title?: unknown;
   activity?: unknown;
@@ -103,8 +102,8 @@ export async function POST(request: Request) {
   }
 
   /* ── Who ─────────────────────────────────────────────────────── */
-  const requestedRefs = Array.isArray(body.clientRefs)
-    ? body.clientRefs
+  const requestedRefs = Array.isArray(body.memberRefs)
+    ? body.memberRefs
         .filter((ref): ref is string => typeof ref === "string")
         .map((ref) => ref.trim())
         .filter((ref) => /^[0-9a-f]{12}$/.test(ref))
@@ -143,7 +142,7 @@ export async function POST(request: Request) {
 
   let resolved: Map<string, { uid: string; displayName: string }>;
   try {
-    resolved = await resolveClientRefs(slug, requestedRefs);
+    resolved = await resolveMemberRefs("trainer", slug, requestedRefs);
   } catch (error) {
     console.error("[coach/assign] Resolve failed:", slug, error);
     return NextResponse.json({ error: "Unavailable." }, { status: 503 });

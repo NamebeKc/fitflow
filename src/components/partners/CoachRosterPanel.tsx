@@ -15,11 +15,11 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { AssignSheet } from "@/components/partners/AssignSheet";
+import type { CoachRoster } from "@/lib/coach-link";
 import {
-  COACH_WINDOW_MAX_DAYS,
-  type CoachClient,
-  type CoachRoster,
-} from "@/lib/coach-link";
+  GRANT_WINDOW_MAX_DAYS,
+  type GrantMember,
+} from "@/lib/data-grants";
 
 /**
  * ── THE CLIENTS TAB ─────────────────────────────────────────────────
@@ -57,7 +57,7 @@ import {
 const WINDOWS = [
   { days: 14, label: "14 days" },
   { days: 30, label: "30 days" },
-  { days: COACH_WINDOW_MAX_DAYS, label: "3 months" },
+  { days: GRANT_WINDOW_MAX_DAYS, label: "3 months" },
 ];
 
 export function CoachRosterPanel() {
@@ -127,7 +127,7 @@ export function CoachRosterPanel() {
 
   const selectedLabel = useMemo(() => {
     if (selected.size === 1) {
-      const only = clients.find((client) => selected.has(client.clientRef));
+      const only = clients.find((client) => selected.has(client.memberRef));
       return only?.displayName ?? "1 client";
     }
     return `${selected.size} clients`;
@@ -153,7 +153,7 @@ export function CoachRosterPanel() {
         },
         body: JSON.stringify({
           ...payload,
-          clientRefs: Array.from(selected),
+          memberRefs: Array.from(selected),
         }),
       });
 
@@ -383,22 +383,22 @@ export function CoachRosterPanel() {
                 <tbody>
                   {clients.map((client) => (
                     <Row
-                      key={client.clientRef}
+                      key={client.memberRef}
                       client={client}
-                      selected={selected.has(client.clientRef)}
-                      expanded={expanded === client.clientRef}
+                      selected={selected.has(client.memberRef)}
+                      expanded={expanded === client.memberRef}
                       onSelect={() =>
                         setSelected((prev) => {
                           const next = new Set(prev);
-                          if (next.has(client.clientRef))
-                            next.delete(client.clientRef);
-                          else next.add(client.clientRef);
+                          if (next.has(client.memberRef))
+                            next.delete(client.memberRef);
+                          else next.add(client.memberRef);
                           return next;
                         })
                       }
                       onExpand={() =>
                         setExpanded((prev) =>
-                          prev === client.clientRef ? null : client.clientRef,
+                          prev === client.memberRef ? null : client.memberRef,
                         )
                       }
                     />
@@ -414,7 +414,7 @@ export function CoachRosterPanel() {
                   setSelected((prev) =>
                     prev.size === clients.length
                       ? new Set()
-                      : new Set(clients.map((client) => client.clientRef)),
+                      : new Set(clients.map((client) => client.memberRef)),
                   )
                 }
                 className="rounded-full border border-rule px-4 py-2 text-[13px] text-ink-muted outline-none transition-colors hover:bg-paper-sunken hover:text-ink"
@@ -487,14 +487,24 @@ function Row({
   onSelect,
   onExpand,
 }: {
-  client: CoachClient;
+  client: GrantMember;
   selected: boolean;
   expanded: boolean;
   onSelect: () => void;
   onExpand: () => void;
 }) {
-  const trained = client.days.filter((day) => day.trained);
-  const setup = client.setup;
+  /*
+   * `days`, `displayName` and `setup` are optional on `GrantMember`
+   * because the scope table decides which of them a counterparty is
+   * served at all — see `projectMember`. This panel runs on the
+   * trainer scope, which includes every one of them, but the
+   * fallbacks stay: a scope change must degrade this grid rather than
+   * crash it.
+   */
+  const days = client.days ?? [];
+  const trained = days.filter((day) => day.trained);
+  const setup = client.setup ?? null;
+  const displayName = client.displayName ?? "Member";
 
   return (
     <>
@@ -504,7 +514,7 @@ function Row({
             type="checkbox"
             checked={selected}
             onChange={onSelect}
-            aria-label={`Select ${client.displayName}`}
+            aria-label={`Select ${displayName}`}
             className="size-4 accent-moss"
           />
         </td>
@@ -515,7 +525,7 @@ function Row({
             aria-expanded={expanded}
             className="flex items-center gap-1.5 text-left text-[14px] text-ink outline-none transition-colors hover:text-moss"
           >
-            <span className="max-w-[9rem] truncate">{client.displayName}</span>
+            <span className="max-w-[9rem] truncate">{displayName}</span>
             <ChevronDown
               className={cn(
                 "size-3 shrink-0 text-ink-faint transition-transform",
@@ -525,12 +535,12 @@ function Row({
             />
           </button>
         </td>
-        {client.days.map((day) => (
+        {days.map((day) => (
           <td key={day.date} className="border-t border-rule py-3 text-center">
             <span
               title={
                 day.trained
-                  ? `${day.date} — ${day.summary}`
+                  ? `${day.date} — ${day.summary ?? "logged"}`
                   : day.assigned
                     ? `${day.date} — you set work, nothing logged`
                     : `${day.date} — nothing logged`
@@ -558,7 +568,7 @@ function Row({
 
       {expanded && (
         <tr>
-          <td colSpan={client.days.length + 3} className="border-t border-rule">
+          <td colSpan={days.length + 3} className="border-t border-rule">
             <div className="py-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-md border border-rule bg-paper-sunken p-3.5">
@@ -612,9 +622,9 @@ function Row({
                               {day.date.slice(5)}
                             </span>{" "}
                             <span className="text-ink-muted">{day.summary}</span>
-                            {day.strength.length > 0 && (
+                            {(day.strength?.length ?? 0) > 0 && (
                               <span className="block pl-10 font-mono text-[11px] text-ink-faint">
-                                {day.strength.join(" · ")}
+                                {day.strength!.join(" · ")}
                               </span>
                             )}
                           </li>

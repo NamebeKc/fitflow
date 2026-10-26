@@ -30,6 +30,7 @@ import {
   type StrengthSet,
   type WorkoutEntry,
 } from "@/lib/workouts";
+import { LOGGING_HONESTY_SHORT } from "@/lib/data-grants";
 import { activityLabel } from "@/lib/profile";
 import { takePendingDuration } from "@/lib/session-timer";
 
@@ -462,12 +463,33 @@ export function WorkoutForm({ onAdd }: WorkoutFormProps) {
         </button>
       )}
 
+      {/*
+        ── THE HONESTY LINE ──────────────────────────────────────────
+        Ambient, not a gate. No checkbox and nothing to click past:
+        this is the one flow the whole product depends on being
+        frictionless, and somebody who intends to inflate a log is not
+        stopped by agreeing not to.
+
+        It argues from self-interest rather than moralising, because
+        that is the only argument that works here. The coach's entire
+        output is arithmetic on this log — `buildProgressionContext`
+        reads the last fourteen sessions and prescribes against them —
+        so a generous entry does not flatter anyone, it produces a
+        session that is too hard and then a missed week. The fuller
+        version of the argument is on the privacy page, and the
+        sharper one appears in the consent prompt, where a false entry
+        acquires an audience.
+      */}
+      <p className="mt-5 text-[12px] leading-relaxed text-ink-muted">
+        {LOGGING_HONESTY_SHORT}
+      </p>
+
       {/* ── Submit ───────────────────────────────────────────────── */}
       <button
         type="button"
         onClick={submit}
         disabled={!valid}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-px disabled:opacity-30 disabled:shadow-none"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-px disabled:opacity-30 disabled:shadow-none"
       >
         <Plus className="size-4" strokeWidth={2.5} />
         Log workout

@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Paywall } from "@/components/billing/Paywall";
 import { SubscriptionCard } from "@/components/billing/SubscriptionCard";
 import { InstallCard } from "@/components/pwa/InstallCard";
-import { CoachAccessCard } from "@/components/profile/CoachAccessCard";
+import { DataAccessCard } from "@/components/profile/DataAccessCard";
 import { DeleteAccountCard } from "@/components/profile/DeleteAccountCard";
 import { EmailCard } from "@/components/profile/EmailCard";
 import { ReminderCard } from "@/components/profile/ReminderCard";
@@ -107,10 +107,12 @@ export default function ProfilePage() {
           <EmailCard />
           <ProfileView profile={profile} onEdit={() => setIsEditing(true)} />
 
-          {/* Renders null unless a trainer is actually connected. This
-              is the permanent address for withdrawing that, which is
-              what makes the one-time prompt on the dashboard honest. */}
-          <CoachAccessCard />
+          {/* The permanent address for withdrawing consent, which is
+              what makes the one-time prompt on the dashboard honest.
+              Renders for everybody — with nothing connected it says
+              so, and it is the only place the employer answer is
+              stated where somebody is already looking for it. */}
+          <DataAccessCard />
 
           {/* Last on the page, and behind a link — findable without
               being adjacent to anything routine. */}
