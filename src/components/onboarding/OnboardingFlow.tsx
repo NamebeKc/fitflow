@@ -117,7 +117,27 @@ export function OnboardingFlow({
   );
 
   const question = questions[index];
-  const total = answers.track ? questions.length : 5;
+
+  /*
+   * ── THE PROGRESS BAR STARTS AFTER THE BRANCH, NOT ON IT ───────────
+   * It used to render on every screen with `answers.track ?
+   * questions.length : 5` segments, and that was wrong in a way only
+   * visible by walking the flow: the branch screen guessed five, and
+   * picking "I've trained before" inserted the wearable question and
+   * made it six. The bar GREW, every segment resized, and the person
+   * watched the finish line move further away as a reward for
+   * answering. Picking "this is new to me" kept it at five, so the
+   * bug only appeared on one of the two tracks.
+   *
+   * The branch question is a doorway rather than one of the set, so
+   * it has no bar at all. Once a track is chosen the length is known
+   * and fixed for the rest of the run, which is the only way a
+   * progress bar is worth having.
+   */
+  const trackQuestions = answers.track ? questionsFor(answers.track) : [];
+  const total = trackQuestions.length;
+  /** 0 on the branch screen, 1-based within the track after it. */
+  const position = index;
 
   useEffect(() => {
     trackEvent("onboarding_step_viewed", {
@@ -213,20 +233,35 @@ export function OnboardingFlow({
     <section className="mx-auto w-full max-w-xl">
       {/* Progress as a rule rather than a number: "2 of 5" invites
           someone to decide whether five is too many. */}
-      <div className="flex items-center gap-1.5" aria-hidden>
-        {Array.from({ length: total }, (_, i) => (
-          <span
-            key={i}
-            className={cn(
-              "h-0.5 flex-1 rounded-full transition-colors duration-300",
-              i <= index ? "bg-moss" : "bg-rule",
-            )}
-          />
-        ))}
-      </div>
-      <p className="sr-only" role="status">
-        Question {index + 1} of {total}
-      </p>
+      {total > 0 && (
+        <>
+          <div className="flex items-center gap-1.5" aria-hidden>
+            {/*
+              Three states, not two. Filling the current segment solid
+              would make "on the last question" and "finished" look
+              identical — a full bar with a question still on screen.
+              Answered segments are solid, the one being answered is
+              the same colour at a third strength, the rest are rule.
+            */}
+            {Array.from({ length: total }, (_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "h-1 flex-1 rounded-full transition-colors duration-300",
+                  i < position - 1
+                    ? "bg-moss"
+                    : i === position - 1
+                      ? "bg-moss/35"
+                      : "bg-rule",
+                )}
+              />
+            ))}
+          </div>
+          <p className="sr-only" role="status">
+            Question {position} of {total}
+          </p>
+        </>
+      )}
 
       <AnimatePresence mode="wait">
         {feedback === null ? (
