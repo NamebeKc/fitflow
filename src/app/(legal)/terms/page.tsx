@@ -96,13 +96,13 @@ export default function TermsPage() {
 
       <Section heading="Subscriptions and payment">
         <p>
-          New accounts get a seven-day free trial. No card is required to
-          start it and nothing is charged during it — if you do nothing,
-          it simply ends. After that AdimFit requires a paid subscription;
-          the price and billing period are shown in full before you are
-          charged. Subscriptions renew automatically until cancelled, and
-          you can cancel at any time — access continues to the end of the
-          period you have already paid for.
+          There is no free trial. A new account pays for its first week
+          before the coach is available, and the price and billing period
+          are shown in full before you are charged. Subscriptions renew
+          automatically until cancelled, and you can cancel at any time —
+          access continues to the end of the period you have already paid
+          for. Accounts created before 27 October 2026 that were given a
+          seven-day free trial keep it until it expires.
         </p>
         <p>
           <strong className="font-medium text-ink">

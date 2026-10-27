@@ -1,7 +1,7 @@
 // src/app/llms.txt/route.ts
 import { FAQS } from "@/components/marketing/FaqSection";
 import { GUIDES } from "@/content/guides";
-import { PLANS, TRIAL_DAYS, GUARANTEE_DAYS } from "@/lib/plan-catalogue";
+import { PLANS, GUARANTEE_DAYS } from "@/lib/plan-catalogue";
 import { SITE_DESCRIPTION, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -78,7 +78,7 @@ Founding-cohort pricing, half the standard price, while seats last.
 - ${PLANS.monthly_ngn.display} / month (${PLANS.monthly_ngn.currency})
 - ${PLANS.annual_ngn_2026.display} / year (${PLANS.annual_ngn_2026.currency})
 
-Every account starts with a ${TRIAL_DAYS}-day free trial and no card is
+There is no free trial. The first week is paid for up front and no
 required. Any charge is refundable within ${GUARANTEE_DAYS} days on request.
 
 ## Privacy

@@ -29,6 +29,7 @@ import {
   type WorkoutEntry,
 } from "@/lib/workouts";
 import { loadAssignments } from "@/lib/coach-link-admin";
+import { onboardingCoachingRules } from "@/lib/onboarding-coaching";
 import { shiftISO } from "@/lib/data-grants";
 import type { CoachAssignment } from "@/lib/coach-link";
 
@@ -1017,6 +1018,28 @@ function buildUserContext(
   // so they live here rather than in the cached half.
   sections.push(coachingVoiceRules(profile?.coachingStyle));
   sections.push(goalProgrammingRules(profileGoals(profile)));
+
+  /*
+   * WHAT THEY SAID IN ONBOARDING, AS INSTRUCTIONS.
+   *
+   * Four answers given before this person paid anything: the obstacle
+   * they expect, what twelve weeks looks like to them, what ended
+   * their last attempt, and how they want to be spoken to. The last
+   * one already reached the coach through `coachingVoiceRules`; the
+   * other three did not reach it at all until now.
+   *
+   * That was the real defect behind "the onboarding isn't engaging".
+   * A question whose answer never resurfaces is a form wearing a
+   * conversation's clothes, and the person finds out on day two when
+   * the coach prescribes a 50-minute gym session to somebody who
+   * said their problem was having no time and no gym.
+   *
+   * Empty for every account created before 27 October 2026, which is
+   * why it is a separate section rather than woven into the profile
+   * block — absent has to read as absent, not as a default.
+   */
+  const onboardingRules = onboardingCoachingRules(profile);
+  if (onboardingRules) sections.push(onboardingRules);
 
   const ageRules = ageAndSafetyRules(profile?.age);
   if (ageRules) sections.push(ageRules);

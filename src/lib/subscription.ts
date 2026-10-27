@@ -79,11 +79,19 @@ export function txRefBelongsTo(ref: string, uid: string): boolean {
 
 export type SubscriptionStatus =
   /**
-   * Signed up, no trial started, never paid. Written only during the
-   * brief hard-paywall period of 19-20 September 2026; nothing mints
-   * it now. `getOrCreateBilling` heals these into real trials on
-   * next read, so the handful of accounts created that day are not
-   * left permanently locked out.
+   * Signed up, never paid, and no trial — the normal state of a new
+   * account since 27 October 2026.
+   *
+   * ── THIS STATUS HAS BEEN BOTH THINGS ────────────────────────────
+   * It was minted during a brief hard paywall on 19-20 September
+   * 2026, then abandoned, and `getOrCreateBilling` healed the
+   * leftovers into real trials. The heal is gone and this is what
+   * every new account gets, because the trial is gone: the first week
+   * is paid for up front.
+   *
+   * A record in this state is NOT entitled. That is the whole point,
+   * and it is the one status where "fails closed" is the intended
+   * behaviour rather than a safety net.
    */
   | "none"
   /** Inside the card-free trial. `trialEndsAt` says until when. */
@@ -292,7 +300,37 @@ export function isLifetimePlan(plan: PlanId | undefined): boolean {
  * month still gets their full seven days when they come back, which
  * is the version that treats a slow start as a life event rather
  * than a forfeit.
+ *
+ * ── NOTHING CALLS THIS ANY MORE ─────────────────────────────────────
+ * Kept, not deleted, and the distinction matters. The free trial
+ * ended on 27 October 2026 — `newUnpaidRecord` is what a new account
+ * gets. But accounts created before that date hold live `trialing`
+ * records with a `trialEndsAt` in the future, `isEntitled` still
+ * honours them, and they were promised seven days. Deleting this
+ * would not break them, but it would delete the only explanation in
+ * the codebase of what those records are and why they are entitled.
+ *
+ * Remove it once no `trialing` record has a future `trialEndsAt`.
  */
+/**
+ * ── WHAT A NEW ACCOUNT GETS NOW ─────────────────────────────────────
+ * A record that is not entitled to anything.
+ *
+ * Written the moment the server first looks for a billing document,
+ * so that `PaywallGate` has something definite to read rather than
+ * having to treat absence as a state. Absence and "has not paid" used
+ * to mean different things — absence meant "trial not started yet" —
+ * and that distinction is what the trial-starting effect in the gate
+ * existed to resolve. With no trial to start, the distinction is
+ * gone and so is the effect.
+ */
+export function newUnpaidRecord(): BillingRecord {
+  return {
+    status: "none",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function newTrialRecord(): BillingRecord {
   const now = new Date();
   return {
@@ -340,9 +378,17 @@ export function isEntitled(
     return new Date(billing.currentPeriodEnd) > now;
   }
 
-  // A record without `trialEndsAt` cannot be entitled by this branch.
-  // A half-written or partially migrated document fails closed rather
-  // than granting an unbounded trial.
+  /*
+   * LEGACY, AND DELIBERATELY STILL HERE. No new account gets a
+   * `trialing` record — the first week is paid for up front since 27
+   * October 2026 — but accounts that already had one were promised
+   * seven days and keep them. Removing this branch would end those
+   * trials early, mid-week, for people who did nothing wrong.
+   *
+   * A record without `trialEndsAt` cannot be entitled by this branch.
+   * A half-written or partially migrated document fails closed rather
+   * than granting an unbounded trial.
+   */
   if (billing.status === "trialing" && billing.trialEndsAt) {
     return new Date(billing.trialEndsAt) > now;
   }

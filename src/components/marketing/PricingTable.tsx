@@ -2,6 +2,7 @@
 "use client";
 
 import { ArrowRight, Check } from "lucide-react";
+import { entryOffer } from "@/lib/plan-catalogue";
 import { motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
@@ -11,7 +12,6 @@ import {
   GUARANTEE_DAYS,
   PAYWALL_PLANS,
   PLANS,
-  TRIAL_DAYS,
   type Currency,
   type PlanDetails,
 } from "@/lib/subscription";
@@ -140,9 +140,9 @@ export function PricingTable() {
       ))}
 
       <p className="mt-8 text-center text-[13px] leading-relaxed text-ink-muted">
-        {TRIAL_DAYS} days free before any plan, no card required. Cancel in
-        two taps from settings. Full refund on request within{" "}
-        {GUARANTEE_DAYS} days of a charge.
+        {entryOffer(currency).sentence} Cancel in two taps from settings.
+        {" "}
+        {entryOffer(currency).perMonthNote}
       </p>
     </div>
   );
@@ -225,7 +225,7 @@ function PlanCard({
         // keyboard user tabs straight into prices they cannot see.
         tabIndex={active ? undefined : -1}
       >
-        Start free
+        Start this week
         <ArrowRight className="size-4" strokeWidth={2.5} />
       </a>
     </motion.div>

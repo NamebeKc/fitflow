@@ -3,8 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import {
   FOUNDING_LIMIT,
   PLANS,
-  TRIAL_DAYS,
-  newTrialRecord,
+  newUnpaidRecord,
   type BillingRecord,
   type PlanId,
 } from "@/lib/subscription";
@@ -52,34 +51,41 @@ export async function getOrCreateBilling(
   const ref = billingRef(uid);
   const snapshot = await ref.get();
 
-  if (snapshot.exists) {
-    const existing = snapshot.data() as BillingRecord;
+  /*
+   * ── THE HEAL IS GONE ──────────────────────────────────────────────
+   * This used to turn a `none` record into a real trial on next read,
+   * so that the handful of accounts created during the September
+   * hard paywall were not left locked out. The hard paywall is back
+   * and `none` is now the correct, intended state of every account
+   * that has not paid — healing it would hand a free week to every
+   * new signup, one read at a time, which is the exact opposite of
+   * what it was written to do.
+   *
+   * Anything already healed stays healed: a `trialing` record with a
+   * future `trialEndsAt` is still entitled, and those people were
+   * promised seven days.
+   */
+  if (snapshot.exists) return snapshot.data() as BillingRecord;
 
-    // The heal. Only ever applies to a record that has neither
-    // started a trial nor taken a payment.
-    if (existing.status === "none" && !existing.trialEndsAt) {
-      const healed = newTrialRecord();
-      await ref.set(healed, { merge: true });
-      void trackServer(uid, "trial_started", {
-        trial_days: TRIAL_DAYS,
-        card_required: false,
-        healed: true,
-      }).catch(() => {});
-      return { ...existing, ...healed };
-    }
-
-    return existing;
-  }
-
-  const record = newTrialRecord();
+  /*
+   * A new account, written unentitled.
+   *
+   * WHY WRITE ANYTHING AT ALL rather than leaving the document
+   * absent. `PaywallGate` has to distinguish "looked, found nothing,
+   * still resolving" from "looked, found a decision". With a trial to
+   * start, absence was a transient state the gate resolved by POSTing
+   * to /api/billing/trial. With no trial, absence would just be a
+   * permanent ambiguity on every page load, and the gate would be
+   * guessing. A definite record is cheaper than a guess.
+   */
+  const record = newUnpaidRecord();
   await ref.set(record);
 
-  // Deliberately NOT awaited. This runs inside the entitlement check
-  // on gated requests; a slow telemetry call would delay the coach,
-  // and the record above is already written either way.
-  void trackServer(uid, "trial_started", {
-    trial_days: TRIAL_DAYS,
-    card_required: false,
+  // Deliberately NOT awaited, same reasoning as the trial event it
+  // replaces: this runs inside the entitlement check on gated
+  // requests, and the record above is written either way.
+  void trackServer(uid, "paywall_reached", {
+    plan_offered: "weekly",
   }).catch(() => {
     // Already logged inside trackServer.
   });
@@ -173,7 +179,8 @@ export function periodEndFor(
   }
 
   return end.toISOString();
-}
+}
+
 
 /* ── FOUNDING COHORT ──────────────────────────────────────────────
  * A single counter document, `config/founding`, holding how many

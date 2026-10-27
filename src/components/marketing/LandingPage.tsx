@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { PLANS, entryOffer } from "@/lib/plan-catalogue";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 import { HEADLINES, type HeadlineKey } from "@/components/marketing/headlines";
 import { HeroVideo } from "@/components/marketing/HeroVideo";
@@ -534,12 +534,12 @@ function PricingBand() {
                 href="#auth"
                 className="mt-6 flex items-center justify-center gap-2 rounded-full bg-lime px-7 py-3.5 text-[15px] font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px"
               >
-                Start free
+                Start this week
                 <ArrowRight className="size-4" strokeWidth={2.5} />
               </a>
 
               <p className="mt-3 text-center text-[12px] text-ink-muted">
-                {TRIAL_DAYS}-day free trial · No card required
+                {entryOffer("NGN").line}
               </p>
 
               {/*

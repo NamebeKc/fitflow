@@ -43,6 +43,22 @@ interface PaywallProps {
   /** Shown above the plans — why they're seeing this. */
   headline?: string;
   subline?: string;
+  /**
+   * Three lines drawn from what this person said in onboarding, each
+   * answering the objection they raised themselves.
+   *
+   * WHEN PRESENT IT REPLACES THE STOCK FEATURE LIST, rather than
+   * appending to it. Two lists at a price screen is one list too
+   * many, and the generic one is the weaker of the two: "answers
+   * questions about form" persuades nobody, while "miss a week and it
+   * starts from where you are" answers the exact reason they told us
+   * they quit last time.
+   *
+   * Absent for everyone who onboarded before 27 October 2026 and on
+   * every paywall reached from somewhere other than onboarding, which
+   * is why the stock list stays.
+   */
+  pitch?: string[];
 }
 
 /**
@@ -65,6 +81,7 @@ interface PaywallProps {
 export function Paywall({
   headline = "Start training with your coach",
   subline = "One subscription unlocks the coach, your plans, and every session you log.",
+  pitch,
 }: PaywallProps) {
   const { user } = useAuth();
   /**
@@ -207,7 +224,7 @@ export function Paywall({
           before a single number appears on screen.
         */}
         <ul className="mt-6 space-y-2">
-          {included.map((item) => (
+          {(pitch && pitch.length > 0 ? pitch : included).map((item) => (
             <li key={item} className="flex items-start gap-2.5">
               <Check
                 className="mt-0.5 size-3.5 shrink-0 text-moss"

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { entryOffer } from "@/lib/plan-catalogue";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ChevronDown, Loader2 } from "lucide-react";
 
@@ -129,7 +130,7 @@ export function ConversionCard() {
       </button>
 
       <p className="mt-3 text-center text-[13px] text-ink-muted">
-        Free to start · No card required
+        {entryOffer("NGN").line}
       </p>
 
       {/* Email, available but not in the way */}

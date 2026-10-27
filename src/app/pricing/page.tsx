@@ -8,7 +8,7 @@ import {
   PricingTable,
 } from "@/components/marketing/PricingTable";
 import { FaqSection } from "@/components/marketing/FaqSection";
-import { GUARANTEE_DAYS, PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { GUARANTEE_DAYS, PLANS } from "@/lib/plan-catalogue";
 import { OG_IMAGE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -46,7 +46,7 @@ export const revalidate = 86400;
 
 const TITLE = `AdimFit pricing — from ${PLANS.monthly_ngn.display} a month in Nigeria`;
 
-const DESCRIPTION = `AI fitness coaching from ${PLANS.monthly_ngn.display}/month in Nigeria or ${PLANS.monthly_usd.display}/month elsewhere. ${TRIAL_DAYS} days free, no card required, cancel anytime.`;
+const DESCRIPTION = `AI fitness coaching from ${PLANS.weekly_ngn.display} a week in Nigeria or ${PLANS.weekly_usd.display} elsewhere. Pay for one week, cancel anytime, refundable for ${GUARANTEE_DAYS} days.`;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -162,9 +162,10 @@ export default function PricingPage() {
           <p className="max-w-2xl text-[12px] leading-relaxed text-ink-muted">
             Prices shown in Naira are charged in Naira and prices shown in
             Dollars are charged in Dollars; your bank may add its own
-            conversion fee if the two differ. {TRIAL_DAYS}-day free trial,
-            no card required to start. Refunds on request within{" "}
-            {GUARANTEE_DAYS} days of any charge.
+            conversion fee if the two differ. There is no free trial: the
+            first week is paid for up front and can be cancelled before it
+            renews. Refunds on request within {GUARANTEE_DAYS} days of any
+            charge.
           </p>
           <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
             {[

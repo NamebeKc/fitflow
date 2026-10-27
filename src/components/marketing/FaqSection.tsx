@@ -4,7 +4,6 @@ import { ChevronDown } from "lucide-react";
 import {
   GUARANTEE_DAYS,
   PLANS,
-  TRIAL_DAYS,
 } from "@/lib/plan-catalogue";
 
 /**
@@ -60,7 +59,7 @@ export const FAQS: Faq[] = [
   {
     question: "How much does AdimFit cost?",
     answer:
-      `AdimFit is ${PLANS.monthly_usd.display} a month or ${PLANS.annual_usd_2026.display} a year — founding-cohort pricing, half the standard price. In Nigeria that is ${PLANS.monthly_ngn.display} monthly or ${PLANS.annual_ngn_2026.display} yearly. Every account starts with a ${TRIAL_DAYS}-day free trial and no card, and any charge is refundable for ${GUARANTEE_DAYS} days on request.`,
+      `AdimFit is ${PLANS.monthly_usd.display} a month or ${PLANS.annual_usd_2026.display} a year — founding-cohort pricing, half the standard price. In Nigeria that is ${PLANS.monthly_ngn.display} monthly or ${PLANS.annual_ngn_2026.display} yearly. There is no free trial: you pay for your first week — ${PLANS.weekly_ngn.display} in Nigeria, ${PLANS.weekly_usd.display} elsewhere — and cancel any time. Any charge is refundable for ${GUARANTEE_DAYS} days on request.`,
   },
   {
     question: "Does AdimFit need a smartwatch or fitness tracker?",

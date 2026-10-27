@@ -14,7 +14,7 @@ import {
   SHARE_BAND_DISPLAY,
   shareExample,
 } from "@/lib/partner-terms";
-import { GUARANTEE_DAYS, PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { GUARANTEE_DAYS, PLANS } from "@/lib/plan-catalogue";
 import { OG_IMAGE, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -240,7 +240,7 @@ export default function TrainersPage() {
                 {
                   step: "02",
                   title: "Your client starts free",
-                  body: `${TRIAL_DAYS} days, no card required. You are credited for anyone who signs up within ${PARTNER_ATTRIBUTION_DAYS} days of clicking your link.`,
+                  body: `There is no free trial — your client pays for their first week up front, which is why a signup through your link is worth something straight away. You are credited for anyone who signs up within ${PARTNER_ATTRIBUTION_DAYS} days of clicking it.`,
                 },
                 {
                   step: "03",

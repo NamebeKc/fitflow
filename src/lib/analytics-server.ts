@@ -23,7 +23,27 @@ import { PostHog } from "posthog-node";
 
 export type ServerAnalyticsEvent =
   | "reminder_sent"
+  /**
+   * LEGACY. Fired while the free trial existed; nothing mints it
+   * since 27 October 2026. Kept in the union so historical PostHog
+   * funnels built on it still resolve, and so that the drop in this
+   * event has an explanation next to it rather than looking like
+   * instrumentation that broke.
+   */
   | "trial_started"
+  /**
+   * A new account reached the paid-first-week gate — the event that
+   * replaced `trial_started` as the top of the monetisation funnel.
+   *
+   * Fired when the billing document is first written, which is on
+   * first entitlement check after onboarding. `trial_converted` still
+   * marks the other end, so the funnel is paywall_reached →
+   * checkout_started → trial_converted and the middle step is the one
+   * worth watching: under a free trial, drop-off happened at day
+   * seven and was invisible; under this it happens in the first
+   * minute and is a number.
+   */
+  | "paywall_reached"
   | "trial_converted"
   | "subscription_activated"
   | "subscription_renewed"

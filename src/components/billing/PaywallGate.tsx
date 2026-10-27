@@ -16,12 +16,17 @@ import { isEntitled, loadBilling, type BillingRecord } from "@/lib/subscription"
  * Sits inside AuthGate: signed in, and either trialing, paying, or
  * out of road.
  *
- * A NEW ACCOUNT HAS NO BILLING RECORD, and a missing record is not
- * the same as an expired one. Reaching the gate with nothing means
- * the trial has not started yet, so the gate starts it rather than
- * refusing entry — see /api/billing/trial. Treating absence as
- * "unentitled" would show a paywall to someone who was promised
- * seven days and has used none of them.
+ * ── THE TRIAL IS GONE AND SO IS THE EFFECT THAT STARTED IT ──────────
+ * This gate used to POST to /api/billing/trial whenever it found no
+ * billing record, because absence meant "seven free days not started
+ * yet" rather than "has not paid". Since 27 October 2026 the first
+ * week is paid for up front: `getOrCreateBilling` writes an unpaid
+ * record on first read, absence is transient rather than meaningful,
+ * and there is nothing for the browser to start.
+ *
+ * Anyone holding a live `trialing` record keeps it. `isEntitled`
+ * still honours one with a future `trialEndsAt`, so a trial running
+ * on 26 October runs to its end.
  *
  * TWO THINGS DELIBERATELY PASS THROUGH IT.
  *
@@ -67,7 +72,6 @@ export function PaywallGate({ children }: { children: ReactNode }) {
     undefined,
   );
   const announced = useRef(false);
-  const starting = useRef(false);
 
   useEffect(() => {
     if (!user) return;
@@ -82,53 +86,17 @@ export function PaywallGate({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  /**
-   * No record yet — start the trial.
+  /*
+   * `null` means "looked, found no document", which is now a real
+   * and final answer rather than a state waiting to be resolved: an
+   * account that has never had its entitlement checked server-side
+   * has no document, and has certainly not paid.
    *
-   * Guarded by a ref rather than state so a re-render mid-flight
-   * cannot fire a second POST. The route is idempotent anyway; this
-   * just avoids the noise.
-   *
-   * Waits for `profile`, so the clock starts when someone actually
-   * enters the product rather than while they are still filling in
-   * onboarding.
+   * It used to be held as `resolving` so the skeleton stayed up while
+   * the trial was created. Keeping that would hang the gate on a
+   * state nothing resolves any more.
    */
-  useEffect(() => {
-    if (!user || billing !== null || !profile || starting.current) return;
-    starting.current = true;
-
-    void (async () => {
-      try {
-        const token = await user.getIdToken();
-        const response = await fetch("/api/billing/trial", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (response.ok) {
-          setBilling((await response.json()) as BillingRecord);
-          return;
-        }
-      } catch (error) {
-        console.error("[paywall-gate] Could not start trial:", error);
-      }
-      // Failed to start. Let them in rather than showing a paywall to
-      // someone whose trial we simply failed to create — /api/chat
-      // re-derives entitlement server-side and will gate correctly
-      // whatever this component believes.
-      starting.current = false;
-      setBilling({
-        status: "trialing",
-        trialEndsAt: new Date(Date.now() + 86_400_000).toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-    })();
-  }, [user, billing, profile]);
-
-  // `null` means "looked, found nothing", which the effect above is
-  // busy turning into a trial. Keep showing the skeleton until it
-  // resolves rather than flashing a paywall in the gap.
-  const resolving =
-    billing === undefined || profileLoading || (billing === null && !!profile);
+  const resolving = billing === undefined || profileLoading;
   const entitled = !resolving && isEntitled(billing ?? null);
   const open = OPEN_PATHS.some((path) => pathname.startsWith(path));
   const blocked = !resolving && !entitled && Boolean(profile) && !open;
@@ -155,8 +123,13 @@ export function PaywallGate({ children }: { children: ReactNode }) {
 
   if (!blocked) return <>{children}</>;
 
-  // Someone whose trial just ran out needs different words from
-  // someone who never had one.
+  /*
+   * Someone whose trial just ran out needs different words from
+   * someone who never had one — and after 27 October 2026 almost
+   * everyone is the second kind. The first branch is for the accounts
+   * that still hold a `trialing` record, and it stops being reachable
+   * once the last of those expires.
+   */
   const expired = billing?.status === "trialing";
   return (
     <PaywallFlow

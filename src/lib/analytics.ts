@@ -37,6 +37,18 @@ export type AnalyticsEvent =
   | "onboarding_step_completed"
   | "onboarding_skipped_setup"
   | "onboarding_completed"
+  /**
+   * The blueprint screen — the receipt that names the four answers
+   * back before anybody is asked for money.
+   *
+   * Worth its own event because it is the last free screen. Under the
+   * old free trial the drop-off that mattered happened on day seven
+   * and was invisible; with a paid first week it happens between this
+   * screen and the paywall, which makes the gap between
+   * `onboarding_blueprint_viewed` and `paywall_reached` the single
+   * most informative number in the funnel.
+   */
+  | "onboarding_blueprint_viewed"
   // ── Coach ────────────────────────────────────────────────────────
   | "coach_first_message_sent"
   | "coach_message_sent"

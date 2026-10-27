@@ -2,6 +2,13 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
+import type {
+  EffortSenseId,
+  FrictionId,
+  OnboardingTrack,
+  RoadblockId,
+  VisionId,
+} from "@/lib/onboarding-script";
 
 /**
  * ── FIRESTORE PERSISTENCE ────────────────────────────────────────────
@@ -39,6 +46,32 @@ export interface UserProfile {
   equipment?: EquipmentId[];
   /** How they want to be spoken to. Optional; defaults to balanced. */
   coachingStyle?: CoachingStyleId;
+  /**
+   * ── WHAT THEY TOLD US BEFORE THEY GAVE US ANYTHING ────────────────
+   * The four answers from the onboarding conversation. All optional:
+   * every account created before 27 October 2026 has none of them,
+   * and the wizard is still reachable on its own for editing, which
+   * does not re-ask.
+   *
+   * THESE ARE NOT DECORATION. The chat route reads them into the
+   * coach's context on every message, so the answers change the
+   * coaching rather than sitting in a document nobody opens. An
+   * onboarding question whose answer never resurfaces is a form
+   * pretending to be a conversation, and people can tell — which is
+   * the complaint that caused this rebuild.
+   *
+   * Stored as the ids from `onboarding-script.ts` rather than the
+   * prose, so the copy can be rewritten without orphaning the data.
+   */
+  track?: OnboardingTrack;
+  /** The obstacle they expect. Drives session length and framing. */
+  friction?: FrictionId;
+  /** What twelve weeks of this looks like to them, in their words. */
+  vision?: VisionId;
+  /** How they judge effort without a wearable. Returning track only. */
+  effortSense?: EffortSenseId;
+  /** What ended the last attempt. The most useful of the four. */
+  roadblock?: RoadblockId;
   /**
    * How active they were BEFORE AdimFit, self-reported.
    *

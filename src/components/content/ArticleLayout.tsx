@@ -12,7 +12,7 @@ import {
   type CollectionId,
   type ContentEntry,
 } from "@/content/collections";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { PLANS } from "@/lib/plan-catalogue";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -316,7 +316,7 @@ function CallToAction() {
       <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
         AdimFit logs each session in seconds and builds the next one from
         what you actually did. {PLANS.monthly_usd.display} a month, or{" "}
-        {PLANS.annual_usd_2026.display} a year. {TRIAL_DAYS}-day free trial,
+        {PLANS.annual_usd_2026.display} a year, or {PLANS.weekly_usd.display} for one week.
         no card required.
       </p>
       <Link
