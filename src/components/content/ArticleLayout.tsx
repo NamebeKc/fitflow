@@ -209,7 +209,10 @@ function SiteFooter() {
           <Link href="/research" className="transition-colors hover:text-ink">
             Research
           </Link>
-          <Link href="/privacy" className="transition-colors hover:text-ink">
+          <Link href="/about" className="transition-colors hover:text-ink">
+              About
+            </Link>
+            <Link href="/privacy" className="transition-colors hover:text-ink">
             Privacy
           </Link>
           <Link href="/terms" className="transition-colors hover:text-ink">

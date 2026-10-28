@@ -45,7 +45,77 @@ const FIREBASE_AUTH_HOST = "gen-lang-client-0453085520.firebaseapp.com";
  */
 const APEX_HOST = "adimfit.com";
 
+
+/**
+ * ── SECURITY HEADERS ────────────────────────────────────────────────
+ * The site had none. Every one of these is a header a crawler, a
+ * browser or an auditor checks for, and the absence of HSTS in
+ * particular is the one an SEO audit flags first.
+ *
+ * ── HSTS, AND WHY THE PRELOAD FLAG IS ABSENT ────────────────────────
+ * `max-age` of two years with `includeSubDomains` is the standard
+ * posture: once a browser has seen this header it refuses to talk to
+ * adimfit.com over plain HTTP at all, which closes the downgrade
+ * window on the first request of every later visit.
+ *
+ * `preload` is deliberately NOT set. Submitting to the preload list
+ * is effectively irreversible — removal takes months and ships with
+ * browser releases — and it would break any future subdomain that
+ * needs to serve HTTP even briefly. The header does its job without
+ * it; the list is a commitment to make on purpose, not as a side
+ * effect of an SEO fix.
+ *
+ * ── THE REST ────────────────────────────────────────────────────────
+ * `X-Content-Type-Options: nosniff` stops a browser second-guessing a
+ * declared content type, which is how a served asset becomes an
+ * executed script.
+ *
+ * `Referrer-Policy: strict-origin-when-cross-origin` sends the full
+ * path to our own origin and only the origin to anyone else. The
+ * default in modern browsers, stated explicitly so it does not depend
+ * on a browser default staying put — and it matters here because app
+ * URLs can carry a partner slug.
+ *
+ * `X-Frame-Options: SAMEORIGIN` keeps the app out of a third party's
+ * iframe. Clickjacking a fitness log is not a rich target, but the
+ * sign-in form inside the same origin is.
+ *
+ * `Permissions-Policy` turns off camera, microphone and geolocation.
+ * The product asks for none of them — the privacy policy says so in
+ * as many words, and `profile.ts` records a self-declared state
+ * rather than sensing position — so this header makes a promise the
+ * copy already makes enforceable by the browser.
+ *
+ * NO CONTENT-SECURITY-POLICY HERE, and that is a decision rather than
+ * an oversight. A useful CSP for this app has to allow Firebase auth,
+ * Flutterwave checkout, PostHog and the YouTube embeds, and a CSP
+ * written without testing each of those is how sign-in silently
+ * breaks in production. It is worth doing properly, as its own piece
+ * of work, with report-only first.
+ *
+ * APPLIED TO EVERY PATH INCLUDING THE FIREBASE AUTH PROXY. These are
+ * response headers on our own origin; they do not alter the proxied
+ * body and do not interfere with the OAuth handler.
+ */
+const SECURITY_HEADERS = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+  },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
+
   async redirects() {
     return [
       {

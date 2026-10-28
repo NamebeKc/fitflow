@@ -78,6 +78,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     },
     {
+      // The page a person or an assistant reads to decide whether to
+      // believe the rest of the site. Weighted above the legal pages
+      // and below the commercial ones.
+      url: absoluteUrl("/about"),
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    },
+    {
       url: absoluteUrl("/privacy"),
       lastModified: now,
       changeFrequency: "yearly",

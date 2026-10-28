@@ -364,6 +364,9 @@ export default function TrainersPage() {
             <Link href="/partners" className="transition-colors hover:text-ink">
               Partner sign in
             </Link>
+            <Link href="/about" className="transition-colors hover:text-ink">
+              About
+            </Link>
             <Link href="/terms" className="transition-colors hover:text-ink">
               Terms
             </Link>

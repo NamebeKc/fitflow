@@ -181,6 +181,9 @@ export default function UseCaseIndex() {
             <Link href="/pricing" className="transition-colors hover:text-ink">
               Pricing
             </Link>
+            <Link href="/about" className="transition-colors hover:text-ink">
+              About
+            </Link>
             <Link href="/privacy" className="transition-colors hover:text-ink">
               Privacy
             </Link>

@@ -174,6 +174,9 @@ export default function PricingPage() {
               // A trainer checking what their client would pay is
               // precisely the person who should find the programme.
               { href: "/trainers", label: "For trainers" },
+              // The page that answers "who is behind this" — the
+              // question a visitor has right after seeing a price.
+              { href: "/about", label: "About" },
               { href: "/privacy", label: "Privacy" },
               { href: "/terms", label: "Terms" },
             ].map((link) => (
