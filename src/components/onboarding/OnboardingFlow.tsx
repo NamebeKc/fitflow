@@ -1,13 +1,18 @@
 // src/components/onboarding/OnboardingFlow.tsx
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { track as trackEvent } from "@/lib/analytics";
-import { OnboardingWizard } from "@/components/profile/OnboardingWizard";
+import {
+  ESSENTIAL_STEPS,
+  EssentialsScreen,
+  isValid,
+  type EssentialsValue,
+} from "@/components/onboarding/OnboardingEssentials";
 import {
   BlueprintArt,
   OptionIcon,
@@ -17,14 +22,14 @@ import {
 import {
   TRACK_QUESTION,
   blueprintLines,
+  climaxFor,
   optionFor,
   questionsFor,
   type OnboardingAnswers,
   type OnboardingTrack,
   type ScriptQuestion,
 } from "@/lib/onboarding-script";
-import type { UserProfile } from "@/lib/profile";
-import type { CoachingStyleId } from "@/lib/profile";
+import type { CoachingStyleId, UserProfile } from "@/lib/profile";
 
 /**
  * ── THE FIRST CONVERSATION ──────────────────────────────────────────
@@ -33,25 +38,28 @@ import type { CoachingStyleId } from "@/lib/profile";
  * blueprint, then the fields the coach genuinely needs, then the
  * paywall.
  *
- * ── WHY THE OLD WIZARD IS STILL IN HERE ─────────────────────────────
- * It is, and deliberately. `OnboardingWizard` collects name, age,
- * weight, goals, activities, where they train and what they own —
- * none of which is optional, because a coach that does not know
- * someone's equipment prescribes a cable machine to a person in a
- * bedroom. That form works. Rewriting seven hundred lines of
- * validated input handling to make the FRONT of onboarding engaging
- * would have been a rewrite of the wrong half.
+ * ── THE OLD WIZARD IS GONE FROM THIS PATH ───────────────────────────
+ * The first version ran the script and then handed the person to
+ * `OnboardingWizard` for the facts. Tested, the verdict was "very
+ * limited", and it was right: five screens of something answering
+ * you, then four screens of form, and the last thing before the price
+ * was paperwork. The conversation stopped exactly where it had earned
+ * the right to keep going.
  *
- * So the script runs first and the form runs after it, by which point
- * the person has had five exchanges with something that answered
- * them and is filling in a form for a plan they watched get built —
- * rather than being handed a form by a stranger.
+ * The facts are still collected — they are not optional — but as the
+ * same kind of screen, in `OnboardingEssentials`. The wizard remains
+ * the editing surface at /profile, which is the job it is good at.
  *
- * The script's last question is the coaching style, which the wizard
- * also asks on its final step. It arrives pre-selected rather than
- * removed: somebody who picked "hold me to it" and then read the
- * three descriptions in full is allowed to change their mind, and
- * the wizard is the only place that shows all three.
+ * ── THE SHAPE ───────────────────────────────────────────────────────
+ *   branch → 3-5 questions, each answered back
+ *   → 4 fact screens in the same voice
+ *   → the climax, naming three of their answers in one sentence
+ *   → the blueprint assembling
+ *   → the paywall
+ *
+ * The climax and the blueprint sit LAST, immediately before the ask.
+ * Putting the facts after them would land the emotional peak four
+ * screens early and hand the person a form to cool off in.
  *
  * ── ONE TAP ADVANCES, THERE IS NO NEXT BUTTON ───────────────────────
  * Tapping an option shows the coach's reply and moves on. A radio
@@ -70,7 +78,7 @@ import type { CoachingStyleId } from "@/lib/profile";
  * ─────────────────────────────────────────────────────────────────────
  */
 
-type Phase = "script" | "blueprint" | "essentials";
+type Phase = "script" | "essentials" | "climax" | "blueprint";
 
 /** How long each blueprint line holds before the next appears. */
 const BLUEPRINT_STEP_MS = 620;
@@ -83,8 +91,19 @@ const ART_FOR_QUESTION: Record<string, ArtKind> = {
   friction: "friction",
   vision: "vision",
   effortSense: "effort",
+  gearPlan: "roadblock",
   roadblock: "roadblock",
   coachingStyle: "style",
+};
+
+const EMPTY_ESSENTIALS: EssentialsValue = {
+  firstName: "",
+  age: 0,
+  weightKg: 0,
+  goals: [],
+  activities: [],
+  environment: [],
+  equipment: [],
 };
 
 export function OnboardingFlow({
@@ -99,6 +118,34 @@ export function OnboardingFlow({
   const [answers, setAnswers] = useState<OnboardingAnswers>({});
   const [index, setIndex] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [essentials, setEssentials] = useState<EssentialsValue>(() => ({
+    ...EMPTY_ESSENTIALS,
+    // Google sign-in gives a display name; using it means one fewer
+    // thing to type on the only screen that asks for typing.
+    firstName: (displayName ?? "").trim().split(" ")[0] ?? "",
+  }));
+  const [essentialStep, setEssentialStep] = useState(0);
+  /*
+   * ── WHY THE AUTO-ADVANCE TIMER IS HELD ────────────────────────────
+   * The coach's reply advances on a timer AND has a "Keep going"
+   * button. Without holding the handle, tapping the button advanced
+   * once immediately and then the orphaned timer fired 2.6 seconds
+   * later and advanced AGAIN — skipping the next question outright.
+   *
+   * Anyone who reads faster than the timer loses a question, which is
+   * most people, and it is invisible unless you walk the flow and
+   * count the screens.
+   */
+  const advanceTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (advanceTimer.current !== null) {
+        window.clearTimeout(advanceTimer.current);
+      }
+    },
+    [],
+  );
 
   /**
    * The questions, including the branch at position zero.
@@ -135,9 +182,21 @@ export function OnboardingFlow({
    * progress bar is worth having.
    */
   const trackQuestions = answers.track ? questionsFor(answers.track) : [];
-  const total = trackQuestions.length;
-  /** 0 on the branch screen, 1-based within the track after it. */
-  const position = index;
+  /*
+   * The bar spans the questions AND the fact screens, because to the
+   * person they are one sequence. Resetting to 1-of-4 when the facts
+   * begin would say "you are starting again" at the moment the flow
+   * most needs to feel nearly done.
+   *
+   * Still absent on the branch screen: until a track is chosen the
+   * length is unknown, and a bar that grows a segment reads as the
+   * finish line moving away. That was a real bug here once.
+   */
+  const total = trackQuestions.length
+    ? trackQuestions.length + ESSENTIAL_STEPS.length
+    : 0;
+  const position =
+    phase === "script" ? index : trackQuestions.length + essentialStep + 1;
 
   useEffect(() => {
     trackEvent("onboarding_step_viewed", {
@@ -160,24 +219,46 @@ export function OnboardingFlow({
         answer: value,
       });
 
-      const isLast = index >= questions.length - 1 && Boolean(next.track);
+      /*
+       * ── THE BUG THAT MADE THE WHOLE CONVERSATION UNREACHABLE ──────
+       * This read `index >= questions.length - 1 && Boolean(next.track)`,
+       * and `questions` is memoised on the CURRENT answers. On the
+       * branch screen `answers.track` is still undefined, so
+       * `questions` is just `[TRACK_QUESTION]` — length one. Answering
+       * it set `next.track`, both halves came out true, and the flow
+       * jumped straight past every question to the fact screens.
+       *
+       * So the first tap skipped the entire script. Tested, it looked
+       * like a branch question followed by a form, which is exactly
+       * the "very limited" verdict it got — the psychological flow was
+       * built and then rendered unreachable by one stale closure.
+       *
+       * Fixed by asking what the questions WILL be once this answer is
+       * applied, rather than what they were before it.
+       */
+      const nextQuestions = [
+        TRACK_QUESTION as ScriptQuestion<string>,
+        ...(next.track ? questionsFor(next.track) : []),
+      ];
+      const isLast = index >= nextQuestions.length - 1;
 
       // The branch question has no reply — see TRACK_QUESTION. Moving
       // straight on keeps the first tap feeling instant.
       if (!option?.feedback) {
-        if (isLast) setPhase("blueprint");
+        if (isLast) setPhase("essentials");
         else setIndex(index + 1);
         return;
       }
 
       setFeedback(option.feedback);
-      window.setTimeout(() => {
+      advanceTimer.current = window.setTimeout(() => {
+        advanceTimer.current = null;
         setFeedback(null);
-        if (isLast) setPhase("blueprint");
+        if (isLast) setPhase("essentials");
         else setIndex((current) => current + 1);
       }, FEEDBACK_MS);
     },
-    [question, feedback, answers, index, questions.length],
+    [question, feedback, answers, index],
   );
 
   function back() {
@@ -185,33 +266,46 @@ export function OnboardingFlow({
     setIndex(index - 1);
   }
 
-  /* ── The essentials, with the script's answers folded in ───────── */
+  /* ── The facts, in the same voice ──────────────────────────────── */
   if (phase === "essentials") {
+    const step = ESSENTIAL_STEPS[essentialStep];
     return (
-      <OnboardingWizard
-        displayName={displayName}
-        initialProfile={
-          {
-            // A partial standing in for a profile that does not exist
-            // yet: the wizard reads these as defaults and writes the
-            // real document itself. Only the fields the script
-            // actually collected are set, so every input it validates
-            // still starts empty.
-            coachingStyle: answers.coachingStyle as CoachingStyleId | undefined,
-          } as UserProfile
-        }
-        onComplete={(profile) =>
-          onComplete({
-            ...profile,
-            ...(answers.track ? { track: answers.track } : {}),
-            ...(answers.friction ? { friction: answers.friction } : {}),
-            ...(answers.vision ? { vision: answers.vision } : {}),
-            ...(answers.effortSense
-              ? { effortSense: answers.effortSense }
-              : {}),
-            ...(answers.roadblock ? { roadblock: answers.roadblock } : {}),
-          })
-        }
+      <section className="mx-auto w-full max-w-xl">
+        <ProgressRule total={total} position={position} />
+        <AnimatePresence mode="wait">
+          <EssentialsScreen
+            key={step}
+            step={step}
+            value={essentials}
+            firstName={essentials.firstName.trim()}
+            onChange={(patch) =>
+              setEssentials((current) => ({ ...current, ...patch }))
+            }
+            onNext={() => {
+              if (!isValid(step, essentials)) return;
+              trackEvent("onboarding_step_completed", {
+                step,
+                step_index: trackQuestions.length + essentialStep + 1,
+              });
+              if (essentialStep < ESSENTIAL_STEPS.length - 1) {
+                setEssentialStep(essentialStep + 1);
+              } else {
+                setPhase("climax");
+              }
+            }}
+          />
+        </AnimatePresence>
+      </section>
+    );
+  }
+
+  /* ── The climax ────────────────────────────────────────────────── */
+  if (phase === "climax") {
+    return (
+      <Climax
+        answers={answers}
+        firstName={essentials.firstName.trim()}
+        onDone={() => setPhase("blueprint")}
       />
     );
   }
@@ -221,7 +315,7 @@ export function OnboardingFlow({
     return (
       <Blueprint
         answers={answers}
-        onDone={() => setPhase("essentials")}
+        onDone={() => onComplete(buildProfile(essentials, answers))}
       />
     );
   }
@@ -231,37 +325,7 @@ export function OnboardingFlow({
 
   return (
     <section className="mx-auto w-full max-w-xl">
-      {/* Progress as a rule rather than a number: "2 of 5" invites
-          someone to decide whether five is too many. */}
-      {total > 0 && (
-        <>
-          <div className="flex items-center gap-1.5" aria-hidden>
-            {/*
-              Three states, not two. Filling the current segment solid
-              would make "on the last question" and "finished" look
-              identical — a full bar with a question still on screen.
-              Answered segments are solid, the one being answered is
-              the same colour at a third strength, the rest are rule.
-            */}
-            {Array.from({ length: total }, (_, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "h-1 flex-1 rounded-full transition-colors duration-300",
-                  i < position - 1
-                    ? "bg-moss"
-                    : i === position - 1
-                      ? "bg-moss/35"
-                      : "bg-rule",
-                )}
-              />
-            ))}
-          </div>
-          <p className="sr-only" role="status">
-            Question {position} of {total}
-          </p>
-        </>
-      )}
+      <ProgressRule total={total} position={position} />
 
       <AnimatePresence mode="wait">
         {feedback === null ? (
@@ -356,8 +420,15 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => {
+                // Cancel the pending auto-advance, or it fires after
+                // this one and skips the next question. See the note
+                // on `advanceTimer`.
+                if (advanceTimer.current !== null) {
+                  window.clearTimeout(advanceTimer.current);
+                  advanceTimer.current = null;
+                }
                 setFeedback(null);
-                if (index >= questions.length - 1) setPhase("blueprint");
+                if (index >= questions.length - 1) setPhase("essentials");
                 else setIndex(index + 1);
               }}
               className="mt-8 flex items-center gap-2 text-[14px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
@@ -370,6 +441,165 @@ export function OnboardingFlow({
       </AnimatePresence>
     </section>
   );
+}
+
+/* ── The progress rule ────────────────────────────────────────────── */
+
+/**
+ * Progress as a rule rather than a number: "3 of 9" invites somebody
+ * to decide nine is too many, and the honest count went up when the
+ * fact screens joined the sequence.
+ *
+ * Three segment states, not two. Filling the current one solid made
+ * "on the last screen" and "finished" identical — a full bar with a
+ * question still on it. Answered segments are solid, the one being
+ * answered is the same colour at a third strength, the rest are rule.
+ */
+function ProgressRule({ total, position }: { total: number; position: number }) {
+  if (total <= 0) return null;
+  return (
+    <>
+      <div className="flex items-center gap-1.5" aria-hidden>
+        {Array.from({ length: total }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors duration-300",
+              i < position - 1
+                ? "bg-moss"
+                : i === position - 1
+                  ? "bg-moss/35"
+                  : "bg-rule",
+            )}
+          />
+        ))}
+      </div>
+      <p className="sr-only" role="status">
+        Step {position} of {total}
+      </p>
+    </>
+  );
+}
+
+/* ── The climax ───────────────────────────────────────────────────── */
+
+/**
+ * ── THE SCREEN THAT NAMES THEM BACK ─────────────────────────────────
+ * The source script's Phase 4: "Profile locked in as [style]. Based
+ * on your goals to [vision] and your need to overcome [friction], I
+ * have engineered your custom blueprint."
+ *
+ * The first build shipped without it, and that was the biggest thing
+ * missing. Everything before is the person talking; this is the first
+ * moment the product proves it was listening, by saying three of
+ * their own answers back in one sentence. Without it the blueprint
+ * that follows is just a loading animation.
+ *
+ * Falls straight through to the blueprint when the answers it needs
+ * are not all there — a recap that recaps nothing is worse than none.
+ */
+function Climax({
+  answers,
+  firstName,
+  onDone,
+}: {
+  answers: OnboardingAnswers;
+  firstName: string;
+  onDone: () => void;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const climax = useMemo(() => climaxFor(answers), [answers]);
+
+  useEffect(() => {
+    if (!climax) onDone();
+  }, [climax, onDone]);
+
+  useEffect(() => {
+    if (climax) {
+      trackEvent("onboarding_climax_viewed", {
+        track: answers.track ?? "unset",
+      });
+    }
+  }, [climax, answers.track]);
+
+  if (!climax) return null;
+
+  return (
+    <motion.section
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: "easeOut" }}
+      className="mx-auto w-full max-w-xl pt-9"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-7 items-center justify-center rounded-full bg-lime-wash">
+          <Check className="size-3.5 text-moss" strokeWidth={2.75} />
+        </span>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-moss">
+          {climax.locked}
+        </p>
+      </div>
+
+      <h1 className="mt-6 text-[26px] font-semibold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[30px]">
+        {firstName ? `Right, ${firstName}.` : "Right."} I have what I need.
+      </h1>
+
+      <p className="mt-5 text-[19px] leading-[1.5] tracking-[-0.01em] text-ink sm:text-[21px]">
+        {climax.recap}
+      </p>
+
+      <button
+        type="button"
+        onClick={onDone}
+        className="mt-9 flex w-full items-center justify-center gap-2 rounded-full bg-lime px-6 py-3.5 text-[15px] font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px sm:w-auto"
+      >
+        Build my plan
+        <ArrowRight className="size-4" strokeWidth={2.5} />
+      </button>
+    </motion.section>
+  );
+}
+
+/* ── Assembling the profile ───────────────────────────────────────── */
+
+/**
+ * One write, at the very end.
+ *
+ * Nothing reaches Firestore before this: the existence of
+ * `users/{uid}` is what the app reads as "onboarding complete", so a
+ * document written at question two would drop somebody who closed the
+ * tab straight into the product with no name and no goal.
+ */
+function buildProfile(
+  essentials: EssentialsValue,
+  answers: OnboardingAnswers,
+): UserProfile {
+  const now = new Date().toISOString();
+  return {
+    firstName: essentials.firstName.trim(),
+    age: essentials.age,
+    weightKg: essentials.weightKg,
+    ...(essentials.heightCm ? { heightCm: essentials.heightCm } : {}),
+    goals: essentials.goals,
+    activities: essentials.activities,
+    ...(essentials.environment.length > 0
+      ? { environment: essentials.environment }
+      : {}),
+    ...(essentials.equipment.length > 0
+      ? { equipment: essentials.equipment }
+      : {}),
+    ...(answers.coachingStyle
+      ? { coachingStyle: answers.coachingStyle as CoachingStyleId }
+      : {}),
+    ...(answers.track ? { track: answers.track } : {}),
+    ...(answers.friction ? { friction: answers.friction } : {}),
+    ...(answers.vision ? { vision: answers.vision } : {}),
+    ...(answers.effortSense ? { effortSense: answers.effortSense } : {}),
+    ...(answers.gearPlan ? { gearPlan: answers.gearPlan } : {}),
+    ...(answers.roadblock ? { roadblock: answers.roadblock } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 /* ── The blueprint ────────────────────────────────────────────────── */

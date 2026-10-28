@@ -48,6 +48,14 @@ export type AnalyticsEvent =
    * `onboarding_blueprint_viewed` and `paywall_reached` the single
    * most informative number in the funnel.
    */
+  /**
+   * The recap screen that names three of their answers back, which
+   * sits between the facts and the blueprint. Separated from the
+   * blueprint event because it is the screen the whole conversation
+   * is built to earn — if people drop here, the answers did not feel
+   * worth giving and no amount of loading animation fixes that.
+   */
+  | "onboarding_climax_viewed"
   | "onboarding_blueprint_viewed"
   // ── Coach ────────────────────────────────────────────────────────
   | "coach_first_message_sent"

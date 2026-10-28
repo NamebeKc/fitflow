@@ -86,6 +86,19 @@ export type RoadblockId = (typeof ROADBLOCKS)[number];
 export const EFFORT_SENSES = ["pump", "gassed", "numbers", "guess"] as const;
 export type EffortSenseId = (typeof EFFORT_SENSES)[number];
 
+/**
+ * What they do when the equipment is not there. Returning track only.
+ *
+ * The strongest beat in the source script and the one this build
+ * originally dropped. It is a SCENARIO rather than a preference —
+ * "you turn up and there is nothing, what happens" — and every answer
+ * is a version of losing the week. Asking it makes the person say the
+ * failure out loud, which is what makes the reply land instead of
+ * reading as a feature.
+ */
+export const GEAR_PLANS = ["skip", "improvise", "cobble"] as const;
+export type GearPlanId = (typeof GEAR_PLANS)[number];
+
 /** Names the SVG the flow draws beside an option. See OnboardingArt. */
 export type OnboardingIcon =
   | "clock"
@@ -311,6 +324,46 @@ const EFFORT_QUESTION: ScriptQuestion<EffortSenseId> = {
   ],
 };
 
+/* ── Phase 2c: the gear stress test ───────────────────────────────── */
+
+/**
+ * The "and that is exactly where it breaks" moment.
+ *
+ * Deliberately placed AFTER the wearable question and BEFORE the
+ * roadblock one: by this point they have already been told their
+ * judgement of effort is sound, so they are listening, and they have
+ * not yet been asked to name their biggest failure. This is the screen
+ * that earns that.
+ */
+const GEAR_QUESTION: ScriptQuestion<GearPlanId> = {
+  id: "gearPlan",
+  prompt: "You turn up to train and the gear you wanted isn't there. What actually happens?",
+  sub: "Everyone has a default here. Most of them cost a session.",
+  options: [
+    {
+      value: "skip",
+      label: "I skip it and try again another day",
+      icon: "lock",
+      feedback:
+        "And that is where the chain breaks — not in the session you skipped, but in the three days after it. Tell your coach what is actually available and it rewrites the same session for that. The target for the day does not change; the movements do.",
+    },
+    {
+      value: "improvise",
+      label: "Some press-ups or cardio, but it feels pointless",
+      icon: "shrug",
+      feedback:
+        "Which is why it does not stick: you did something, but nothing that connects to last week or next week. Your coach translates the day's actual target into what you can do with what is there, so the session still counts towards the thing you are building.",
+    },
+    {
+      value: "cobble",
+      label: "I improvise something, but lose the progression",
+      icon: "layers",
+      feedback:
+        "The honest answer, and the expensive one — the work happens and the progression quietly resets. Because your coach keeps the loads and reps you logged, it can hold the line across a week where the kit changed twice.",
+    },
+  ],
+};
+
 /* ── Phase 3: what went wrong last time ───────────────────────────── */
 
 const ROADBLOCK_QUESTION: ScriptQuestion<RoadblockId> = {
@@ -393,6 +446,7 @@ export interface OnboardingAnswers {
   friction?: FrictionId;
   vision?: VisionId;
   effortSense?: EffortSenseId;
+  gearPlan?: GearPlanId;
   roadblock?: RoadblockId;
   coachingStyle?: "gentle" | "balanced" | "drill";
 }
@@ -400,11 +454,12 @@ export interface OnboardingAnswers {
 /**
  * The questions for a track, in order.
  *
- * The returning track has five rather than four: it gets the
- * wearable question, because somebody who has trained seriously
- * before is the person most likely to think they need a watch — and
- * telling them they do not, with a reason, is the moment the
- * methodology becomes credible rather than cheap.
+ * The returning track has six rather than four. It gets the wearable
+ * question, because somebody who has trained seriously before is the
+ * person most likely to think they need a watch and telling them they
+ * do not, with a reason, is where the methodology stops sounding
+ * cheap. And it gets the gear stress test, which is the beat the
+ * source script built the whole variant around.
  */
 export function questionsFor(
   track: OnboardingTrack,
@@ -416,6 +471,7 @@ export function questionsFor(
         FRICTION_RETURNING,
         VISION_QUESTION,
         EFFORT_QUESTION,
+        GEAR_QUESTION,
         ...common,
       ] as ScriptQuestion<string>[]);
 }
@@ -428,112 +484,235 @@ export function optionFor(
   return question.options.find((option) => option.value === value);
 }
 
+/* ── The climax ───────────────────────────────────────────────────── */
+
+const VISION_PHRASE: Record<VisionId, string> = {
+  clothes: "wanting your clothes to fit the way you want them to",
+  stamina: "wanting to keep up without getting winded",
+  clearhead: "wanting a clearer head and less stress",
+  strong: "wanting to be genuinely, measurably strong",
+};
+
+const FRICTION_PHRASE: Partial<Record<FrictionId, string>> = {
+  time: "having no time",
+  energy: "having nothing left by the evening",
+  confusion: "not knowing what to do",
+  boredom: "hating the gym",
+  chaos: "a schedule that keeps getting hijacked",
+  momentum: "having to restart on your own",
+  equipment: "never knowing what equipment you will have",
+  "too-basic": "apps that are too basic to be worth opening",
+};
+
+const STYLE_PHRASE: Record<"gentle" | "balanced" | "drill", string> = {
+  gentle: "patient",
+  balanced: "direct",
+  drill: "blunt",
+};
+
+/**
+ * ── THE LINE THAT NAMES THEM BACK ───────────────────────────────────
+ * The source script's Phase 4 climax: "Profile locked in as [style].
+ * Based on your goals to [vision] and your need to overcome
+ * [friction], I have engineered your custom blueprint."
+ *
+ * This build shipped without it, which was the single biggest thing
+ * missing. Everything before this screen is the person talking; this
+ * is the first moment the product proves it was listening, by saying
+ * three of their own answers back in one sentence. A blueprint that
+ * appears without it is a loading animation.
+ *
+ * Returns null rather than a generic sentence when the answers are
+ * not there — a recap that recaps nothing is worse than no recap.
+ */
+export function climaxFor(answers: OnboardingAnswers): {
+  locked: string;
+  recap: string;
+} | null {
+  if (!answers.coachingStyle || !answers.vision || !answers.friction) {
+    return null;
+  }
+
+  const vision = VISION_PHRASE[answers.vision];
+  const friction = FRICTION_PHRASE[answers.friction];
+  if (!vision || !friction) return null;
+
+  return {
+    locked: `Profile locked — ${STYLE_PHRASE[answers.coachingStyle]} coaching, ${
+      answers.track === "returning" ? "experienced track" : "first-weeks track"
+    }.`,
+    recap: `You told me this is about ${vision}, and that the thing most likely to stop you is ${friction}. Everything below is built around those two.`,
+  };
+}
+
 /* ── The blueprint ────────────────────────────────────────────────── */
 
 /**
  * ── THE LOADING SEQUENCE ────────────────────────────────────────────
- * Four lines, each naming something the person actually told us.
+ * Lines in the source script's own register — "Analyzing past
+ * roadblocks…", "Optimizing time windows…", "Generating [style] coach
+ * persona…" — each naming something the person actually said.
  *
- * WHY A LOADING SCREEN AT ALL, when the work takes no time. Because
- * the four answers do get assembled into something — they are written
- * to the profile and read by the coach's system prompt on every
- * message afterwards — and a transition that names them is the only
- * moment the person sees that happen. A spinner with invented
- * technical verbs would be theatre; these lines are a receipt.
+ * WHY A LOADING SCREEN WHEN THE WORK TAKES NO TIME. Because the
+ * answers do get assembled into something: they are written to the
+ * profile and read into the coach's system prompt on every message
+ * afterwards. This is the only moment the person sees that happen. A
+ * spinner with invented technical verbs would be theatre; these are a
+ * receipt, and every one names a real behaviour.
  *
- * It is also, deliberately, the slowest part of the flow. Everything
- * before it is one tap per screen.
+ * It is the slowest screen in the flow on purpose. Everything before
+ * it is one tap.
  */
 export function blueprintLines(answers: OnboardingAnswers): string[] {
   const lines: string[] = [];
 
-  const track = answers.track ?? "starting";
   lines.push(
-    track === "starting"
-      ? "Setting a first-four-weeks baseline"
-      : "Reading your training history as experienced",
+    answers.track === "returning"
+      ? "Reading your history as experienced — skipping the basics"
+      : "Setting a first-four-weeks baseline",
   );
 
   const friction: Partial<Record<FrictionId, string>> = {
-    time: "Building the week out of short sessions",
-    energy: "Starting at an intensity you will finish",
-    confusion: "Attaching demo videos to every movement",
-    boredom: "Removing the gym assumption",
-    chaos: "Making the plan survive an interrupted week",
-    momentum: "Taking the daily decision off you",
-    equipment: "Letting the session follow the kit you have",
-    "too-basic": "Programming against your logged loads",
+    time: "Optimising time windows — sizing sessions to 20 minutes",
+    energy: "Calibrating starting intensity to something you will finish",
+    confusion: "Attaching demo videos to every prescribed movement",
+    boredom: "Removing the gym assumption from your programming",
+    chaos: "Building a week that survives being interrupted",
+    momentum: "Taking the daily what-do-I-do decision off you",
+    equipment: "Calibrating the fluid-equipment rules",
+    "too-basic": "Wiring progression to your logged loads, not templates",
   };
   if (answers.friction) lines.push(friction[answers.friction]!);
 
+  if (answers.effortSense) {
+    lines.push("Structuring perceived-effort progression — no wearable");
+  }
+  if (answers.gearPlan) {
+    lines.push("Mapping substitutions for every loaded movement");
+  }
+
   const vision: Record<VisionId, string> = {
-    clothes: "Tracking measurements, not just the scale",
+    clothes: "Tracking measurements alongside the scale",
     stamina: "Weighting the plan towards conditioning",
-    clearhead: "Keeping how each session felt",
-    strong: "Setting up progressive overload on your lifts",
+    clearhead: "Keeping how each session felt, not just that it happened",
+    strong: "Setting up progressive overload on your main lifts",
   };
   if (answers.vision) lines.push(vision[answers.vision]);
 
   const roadblock: Record<RoadblockId, string> = {
-    slow: "Turning on the progress record you were missing",
-    restrictive: "Removing streaks and anything you can fail",
-    derailed: "Adding the injury and illness guardrails",
-    alone: "Switching on check-ins between sessions",
+    slow: "Analysing past roadblocks — turning on the progress record",
+    restrictive: "Analysing past roadblocks — removing streaks and failure states",
+    derailed: "Analysing past roadblocks — adding injury and illness guardrails",
+    alone: "Analysing past roadblocks — switching on check-ins",
   };
   if (answers.roadblock) lines.push(roadblock[answers.roadblock]);
 
-  const style: Record<"gentle" | "balanced" | "drill", string> = {
-    gentle: "Setting your coach's voice to patient",
-    balanced: "Setting your coach's voice to direct",
-    drill: "Setting your coach's voice to blunt",
-  };
-  if (answers.coachingStyle) lines.push(style[answers.coachingStyle]);
+  if (answers.coachingStyle) {
+    lines.push(
+      `Generating ${STYLE_PHRASE[answers.coachingStyle]} coach persona`,
+    );
+  }
 
   return lines;
 }
 
-/**
- * The three things the paywall promises, chosen by their answers.
- *
- * NOT A FEATURE LIST. Each line answers the specific objection the
- * person raised two screens earlier, which is the only reason they
- * would read it. Every one describes behaviour that ships today —
- * same bar as the feedback copy above.
- */
-export function pitchFor(answers: OnboardingAnswers): string[] {
-  const lines: string[] = [];
+/* ── The paywall ──────────────────────────────────────────────────── */
 
-  const byFriction: Partial<Record<FrictionId, string>> = {
-    time: "Sessions sized to the time you actually have, down to fifteen minutes.",
-    energy: "A first week built to be finished, not survived.",
-    confusion: "Every movement named in plain words, with a demo video attached.",
-    boredom: "No gym assumed, ever — it programmes for wherever you are.",
-    chaos: "Miss a week and it starts from where you are, with no catch-up.",
-    momentum: "It decides the next session, so you do not have to.",
-    equipment: "Tell it what kit you have today and the session uses that.",
-    "too-basic": "It reads your logged sets and loads and programmes against them.",
+export interface StrategyLine {
+  title: string;
+  body: string;
+}
+
+/**
+ * ── THE STRATEGY BLUEPRINT ──────────────────────────────────────────
+ * The source script's paywall names three things rather than listing
+ * features: "Fluid Programming", "Wearable-Free Analytics", "The
+ * Inconsistency Antidote". Naming a capability makes it a thing the
+ * person is buying; a bullet makes it a specification.
+ *
+ * Each one is chosen by an answer they gave, so the page argues with
+ * the objection they raised themselves rather than with a generic
+ * one. And each describes behaviour that ships today — same bar as
+ * every other line in this file. "Fluid Programming" is the
+ * equipment rules in the system prompt, not a button.
+ */
+export function strategyFor(answers: OnboardingAnswers): StrategyLine[] {
+  const lines: StrategyLine[] = [];
+
+  const byFriction: Partial<Record<FrictionId, StrategyLine>> = {
+    time: {
+      title: "Sessions sized to the time you have",
+      body: "Tell it you have twenty minutes and you get a twenty-minute session, not a shortened version of an hour.",
+    },
+    energy: {
+      title: "A first week built to be finished",
+      body: "Starting intensity set low enough that you complete it, because the week you finish is the one that comes back.",
+    },
+    confusion: {
+      title: "Nothing left for you to work out",
+      body: "Every movement named in plain words, with a demo video attached to the common ones.",
+    },
+    boredom: {
+      title: "No gym assumed, ever",
+      body: "Tell it where you actually are — a room, a park, a corridor — and that is what it programmes for.",
+    },
+    chaos: {
+      title: "A week that survives being interrupted",
+      body: "Miss four days and it starts from where you are, with no catch-up session and nothing to make up.",
+    },
+    momentum: {
+      title: "The decision taken off you",
+      body: "It tells you what the next session is and when. You do not spend willpower on logistics.",
+    },
+    equipment: {
+      title: "Fluid programming",
+      body: "It never prescribes kit you do not own. Say what is available today and the session uses that instead.",
+    },
+    "too-basic": {
+      title: "Programming, not tracking",
+      body: "It reads the sets and loads you logged and writes the next session against them — and you can argue with it.",
+    },
   };
   if (answers.friction && byFriction[answers.friction]) {
     lines.push(byFriction[answers.friction]!);
   }
 
-  if (answers.track === "returning") {
-    lines.push(
-      "No watch and no tracker needed — you log what you moved and how hard it felt.",
-    );
-  } else {
-    lines.push(
-      "One tap to log a session, and the coach remembers every one of them.",
-    );
-  }
+  lines.push(
+    answers.track === "returning"
+      ? {
+          title: "Wearable-free analytics",
+          body: "No watch, no tracker, no health app. You log what you moved and how hard it felt, which is a better signal for lifting than a heart-rate average.",
+        }
+      : {
+          title: "A log that takes fifteen seconds",
+          body: "What you did, how long, how hard. One tap from the session your coach wrote, and it remembers every one.",
+        },
+  );
 
-  const byRoadblock: Record<RoadblockId, string> = {
-    slow: "A record that lets week six be compared with week one instead of remembered.",
-    restrictive: "Nothing to fail: no streaks, no guilt, no all-or-nothing.",
-    derailed: "Guardrails that stop a session when something is wrong.",
-    alone: "Check-ins between sessions, so somebody is expecting something.",
+  const byRoadblock: Record<RoadblockId, StrategyLine> = {
+    slow: {
+      title: "The progress you could not see",
+      body: "Sessions, loads and measurements kept, so week six can be compared with week one instead of remembered.",
+    },
+    restrictive: {
+      title: "Nothing to fail",
+      body: "No streaks, no guilt, no all-or-nothing. A missed day is a missed day and the plan carries on.",
+    },
+    derailed: {
+      title: "Guardrails that actually stop you",
+      body: "It asks about pain before adding load, and it will end a session outright if something is wrong.",
+    },
+    alone: {
+      title: "The inconsistency antidote",
+      body: "It checks in between sessions and refers back to what you said you would do. Somebody is expecting something.",
+    },
   };
   if (answers.roadblock) lines.push(byRoadblock[answers.roadblock]);
 
   return lines;
+}
+
+/** Kept for callers that only want the bodies. */
+export function pitchFor(answers: OnboardingAnswers): string[] {
+  return strategyFor(answers).map((line) => `${line.title}. ${line.body}`);
 }

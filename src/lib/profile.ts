@@ -5,6 +5,7 @@ import { db } from "@/lib/firebase";
 import type {
   EffortSenseId,
   FrictionId,
+  GearPlanId,
   OnboardingTrack,
   RoadblockId,
   VisionId,
@@ -70,6 +71,8 @@ export interface UserProfile {
   vision?: VisionId;
   /** How they judge effort without a wearable. Returning track only. */
   effortSense?: EffortSenseId;
+  /** What they do when the equipment is not there. Returning only. */
+  gearPlan?: GearPlanId;
   /** What ended the last attempt. The most useful of the four. */
   roadblock?: RoadblockId;
   /**
