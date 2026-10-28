@@ -129,8 +129,14 @@ export function ConversionCard() {
         Continue with Google
       </button>
 
+      {/*
+        USD, because this card renders at #auth on the landing page
+        and has to agree with the pricing band further up it. A naira
+        visitor sees the naira figures in that band's prose and on
+        /pricing, which geo-switches properly.
+      */}
       <p className="mt-3 text-center text-[13px] text-ink-muted">
-        {entryOffer("NGN").line}
+        {entryOffer("USD").line}
       </p>
 
       {/* Email, available but not in the way */}

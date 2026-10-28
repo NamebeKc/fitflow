@@ -538,8 +538,17 @@ function PricingBand() {
                 <ArrowRight className="size-4" strokeWidth={2.5} />
               </a>
 
+              {/*
+                USD, matching the band it sits under.
+                
+                This said ₦2,500 for a day, which put three currencies
+                in one block: a $7.99 headline figure, a naira entry
+                price beneath it, and a link offering "Naira prices"
+                as if they were elsewhere. The naira figures have their
+                own home in the prose to the left and on /pricing.
+              */}
               <p className="mt-3 text-center text-[12px] text-ink-muted">
-                {entryOffer("NGN").line}
+                {entryOffer("USD").line}
               </p>
 
               {/*
