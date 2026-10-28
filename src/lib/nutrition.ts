@@ -48,6 +48,9 @@ const KCAL_PER_KG_FAT = 7700;
 const PROTEIN_G_PER_KG: Record<GoalId, { low: number; high: number }> = {
   strength: { low: 1.6, high: 2.2 },
   "weight-loss": { low: 1.8, high: 2.4 },
+  // Same ask as weight loss physiologically — a deficit with the
+  // muscle kept — so the same protein band holds it there.
+  "belly-fat": { low: 1.8, high: 2.4 },
   endurance: { low: 1.4, high: 1.8 },
   mobility: { low: 1.2, high: 1.6 },
   general: { low: 1.2, high: 1.6 },
@@ -163,7 +166,14 @@ function energyAdjustment(
   primary: GoalId,
   weightKg: number,
 ): { kcal: number; reason: string } {
-  if (primary === "weight-loss") {
+  /*
+   * `belly-fat` takes the same deficit as `weight-loss`, because it
+   * is the same request: abdominal fat comes off as overall body fat
+   * comes off, and there is no mechanism by which it would respond to
+   * a different energy balance. Omitting it here would have given
+   * somebody whose stated goal is losing fat no deficit at all.
+   */
+  if (primary === "weight-loss" || primary === "belly-fat") {
     const fromBodyweight = (0.005 * weightKg * KCAL_PER_KG_FAT) / 7;
     const clamped = Math.min(
       DEFICIT_MAX_KCAL,

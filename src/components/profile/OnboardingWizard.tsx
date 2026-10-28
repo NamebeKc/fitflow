@@ -19,6 +19,7 @@ import {
   MapPin,
   PersonStanding,
   Sparkles,
+  Target,
   Trees,
   Waves,
   Zap,
@@ -50,6 +51,7 @@ import {
 const GOAL_ICONS: Record<GoalId, LucideIcon> = {
   strength: Dumbbell,
   "weight-loss": Flame,
+  "belly-fat": Target,
   endurance: HeartPulse,
   mobility: PersonStanding,
   general: Sparkles,

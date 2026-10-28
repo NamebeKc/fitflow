@@ -84,6 +84,14 @@ const GOAL_PLAN: Record<GoalId, { title: string; lines: string[] }> = {
       "Resistance work stays in — cardio alone costs you muscle",
     ],
   },
+  "belly-fat": {
+    title: "Fat loss first, core work second",
+    lines: [
+      "Visible abs come from body fat dropping, not from crunches — the plan is built that way round",
+      "Full-body resistance at 8–15 reps, so what you lose is fat and not muscle",
+      "Direct core work twice a week: part of the session, never the whole session",
+    ],
+  },
   endurance: {
     title: "An aerobic base you can actually build on",
     lines: [

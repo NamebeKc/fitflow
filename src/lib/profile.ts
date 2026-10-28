@@ -111,9 +111,34 @@ export interface UserProfile {
   updatedAt: string; // ISO timestamp
 }
 
+/**
+ * ── WHY "LOSE BELLY FAT" IS A GOAL AND NOT A SUBSET OF WEIGHT LOSS ──
+ * Because it is what people actually want and actually search for,
+ * and because "lose weight" does not capture it: somebody at a weight
+ * they are happy with who wants a flatter stomach is not asking for
+ * the same programme, and somebody who picks "lose weight" when they
+ * mean this gets conditioning-heavy sessions with no direct core work
+ * in them at all.
+ *
+ * ── AND WHY IT IS ONE OPTION, NOT TWO ───────────────────────────────
+ * "Visible abs" and "lose belly fat" are the same physiological ask —
+ * body fat low enough for the muscle underneath to show, plus a core
+ * that has been trained. Splitting them would be a distinction
+ * without a difference, and with `MAX_GOALS` at two it would let one
+ * person spend both slots on the same thing.
+ *
+ * ── THE PART THE COACH HAS TO HANDLE HONESTLY ───────────────────────
+ * Spot reduction does not work. Abdominal exercises build the muscle;
+ * they do not preferentially burn the fat sitting on it. Offering
+ * this goal therefore carries an obligation to say so early, which
+ * `GOAL_RULES` in the chat route does — otherwise somebody does six
+ * weeks of crunches, sees nothing, and concludes the app does not
+ * work rather than that the method was wrong.
+ */
 export const GOALS = [
   { id: "strength", label: "Build strength" },
   { id: "weight-loss", label: "Lose weight" },
+  { id: "belly-fat", label: "Lose belly fat, visible abs" },
   { id: "endurance", label: "Improve endurance" },
   { id: "mobility", label: "Improve mobility" },
   { id: "general", label: "General fitness" },

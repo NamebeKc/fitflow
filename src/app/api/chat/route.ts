@@ -623,6 +623,13 @@ const GOAL_RULES: Record<GoalId, string[]> = {
     "• 3-4 sets of 10-15 reps, or timed intervals. Pair upper and lower movements to keep intensity up.",
     "• Include 10-20 minutes of cardio or conditioning. Preserve muscle with resistance work — do not prescribe cardio alone.",
   ],
+  "belly-fat": [
+    "• SPOT REDUCTION DOES NOT WORK, and this is the thing to be clear about early. Abdominal exercises build the muscle underneath; they do not burn the fat sitting on top of it. Visible abs come from overall body fat dropping far enough, plus a core that has actually been trained. Say this once, plainly, in the first session or two — then stop saying it.",
+    "• So programme for fat loss, not for crunches. Full-body resistance work, 3-4 sets of 8-15 reps, which is what keeps the weight they lose from coming off as muscle, plus 15-25 minutes of conditioning.",
+    "• Train the core directly two or three times a week, as part of the session rather than as the session. Anti-rotation and anti-extension work — planks, dead bugs, carries, hollow holds — before endless sit-ups.",
+    "• The number that moves first is waist measurement, not scale weight. Point them at logging it and compare across weeks, not days.",
+    "• NEVER estimate their body fat percentage, never predict how long it will take to see abs, and do not comment on their stomach. Naming the goal is not an invitation to assess them.",
+  ],
   endurance: [
     "• Build aerobic base with progressive duration or distance, mostly at conversational pace.",
     "• Add one harder interval session per week, not more. Follow the roughly 80/20 easy-to-hard split.",
