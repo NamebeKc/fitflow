@@ -7,7 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 
 import { useAuth } from "@/components/providers/AuthProvider";
+import { PLANS, type PlanId } from "@/lib/plan-catalogue";
 import { GUARANTEE_DAYS } from "@/lib/subscription";
+import { ttqTrack } from "@/lib/tiktok";
 
 /**
  * Where Flutterwave sends people after checkout.
@@ -70,10 +72,21 @@ function BillingReturn() {
       const data = await response.json();
 
       if (response.ok && data.entitled) {
-        // No client event here on purpose. The verify route already
+        // No PostHog event here on purpose. The verify route already
         // emitted `trial_converted` server-side, and firing a second
         // one from the browser would double-count every conversion —
         // inflating the one number that decides the pricing model.
+        //
+        // TikTok is the exception, and it is the one direct `ttqTrack`
+        // call in the codebase. CompletePayment is the event the ad
+        // account bids against, so it has to be fired from a browser
+        // the pixel is loaded in; the server has no pixel. It is
+        // placed HERE, behind a verified `entitled: true`, and not on
+        // `checkout_started` — the difference between reporting
+        // purchases and reporting intentions is the difference
+        // between a campaign that finds buyers and one that finds
+        // window shoppers.
+        reportPurchase(transactionId, data.plan);
         setState("success");
         return;
       }
@@ -184,6 +197,48 @@ function BillingReturn() {
       </div>
     </Shell>
   );
+}
+
+/**
+ * Reports a verified purchase to the TikTok pixel exactly once.
+ *
+ * Deduplicated on the Flutterwave transaction id, in localStorage,
+ * because this page is a plain URL: a refresh, a back-navigation, or a
+ * tab restored by the browser re-runs verification, and the server
+ * answers `entitled: true` every time — correctly, since the person IS
+ * entitled. Without the key below, one sale reports as three, the
+ * campaign's measured ROAS triples, and the bid strategy spends into
+ * an audience that is not converting.
+ *
+ * localStorage rather than sessionStorage: the duplicate most likely
+ * to happen is the customer reopening the tab later, which is a new
+ * session. Wrapped, because private browsing throws on access, and a
+ * storage failure must not cost us the conversion event — on a throw
+ * the event is sent, since under-reporting a purchase is the more
+ * expensive mistake.
+ */
+function reportPurchase(transactionId: string, plan?: string): void {
+  const key = `adimfit.ttq.purchase.${transactionId}`;
+
+  try {
+    if (window.localStorage.getItem(key)) return;
+    window.localStorage.setItem(key, "1");
+  } catch {
+    // Storage unavailable — fall through and report.
+  }
+
+  const details = plan && plan in PLANS ? PLANS[plan as PlanId] : undefined;
+
+  ttqTrack("CompletePayment", {
+    ...(details
+      ? {
+          content_id: plan,
+          content_type: "product" as const,
+          value: details.amount,
+          currency: details.currency,
+        }
+      : {}),
+  });
 }
 
 function Pending() {

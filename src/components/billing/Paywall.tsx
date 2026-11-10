@@ -165,6 +165,11 @@ export function Paywall({
         plan: selected,
         currency,
         provider: "flutterwave",
+        // Read by the TikTok fan-out in `analytics.ts` as the value of
+        // an InitiateCheckout. Major units — naira and dollars, not
+        // kobo and cents — which is what both PostHog and TikTok
+        // expect and what Flutterwave is actually charging.
+        value: PLANS[selected].amount,
       });
       const idToken = await user.getIdToken();
 

@@ -6,6 +6,7 @@ import { AnalyticsProvider } from "@/components/providers/AnalyticsProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ProfileProvider } from "@/components/providers/ProfileProvider";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
+import { TikTokPixel } from "@/components/providers/TikTokPixel";
 import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
 /**
@@ -57,6 +58,11 @@ export const viewport: Viewport = {
  *
  * AnalyticsProvider sits INSIDE AuthProvider so it can react to
  * sign-in and sign-out.
+ *
+ * TikTokPixel sits OUTSIDE it, and that is the point: the advertising
+ * pixel is never handed an identity. It loads, it counts page views,
+ * and it is told about four commercial events — nothing it receives
+ * can be tied back to a named person by us.
  * ─────────────────────────────────────────────────────────────────────
  */
 export default function RootLayout({
@@ -71,6 +77,7 @@ export default function RootLayout({
         className="min-h-dvh bg-paper font-sans text-ink antialiased selection:bg-lime-wash selection:text-ink"
       >
         <ServiceWorkerRegistrar />
+        <TikTokPixel />
 
         <AuthProvider>
           <AnalyticsProvider />

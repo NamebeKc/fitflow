@@ -1,6 +1,8 @@
 // src/lib/analytics.ts
 import posthog from "posthog-js";
 
+import { ttqTrack, type TikTokEvent, type TikTokProperties } from "@/lib/tiktok";
+
 /**
  * ── ANALYTICS ───────────────────────────────────────────────────────
  * Event names follow `object_verb_past-tense`, snake_case, matching the
@@ -202,16 +204,88 @@ export function initAnalytics(): void {
   }
 }
 
+/* ══ TikTok fan-out ═══════════════════════════════════════════════ */
+
+/**
+ * The ONLY place an analytics event becomes an advertising event.
+ *
+ * Written as a table rather than as `ttqTrack(...)` calls sprinkled
+ * next to the existing `track(...)` calls, because this repository has
+ * now shipped the same bug five times: two places that have to agree
+ * about the same contract, kept in agreement by whoever remembers.
+ * The paywall alone fires `paywall_shown` from four components; a
+ * fifth would have been added without its pixel twin within the month.
+ *
+ * An event absent from this table is not sent to TikTok. That is the
+ * default, and it is the right one — almost nothing in the union above
+ * is an ad platform's business.
+ */
+const TIKTOK_EVENT_FOR: Partial<Record<AnalyticsEvent, TikTokEvent>> = {
+  // Somebody reached a paid screen and saw the prices.
+  paywall_shown: "ViewContent",
+  // An account exists. The top of the only funnel TikTok can bid on.
+  signup_completed: "CompleteRegistration",
+  // Handed off to Flutterwave's hosted page with a plan selected.
+  checkout_started: "InitiateCheckout",
+  // `CompletePayment` is NOT here. It is fired from the billing return
+  // page, after our server has asked Flutterwave whether the money
+  // actually arrived. Firing it on `checkout_started` would report a
+  // purchase for every person who reached the card form and walked
+  // away, and TikTok would spend the budget finding more of them.
+};
+
+/**
+ * Narrows arbitrary event properties to the four fields TikTok is
+ * allowed to receive.
+ *
+ * A whitelist, not a filter on known-bad keys. Every other property on
+ * every event — trigger, method, step, goal, streak length — is
+ * dropped here and cannot reach an advertising network by someone
+ * adding a field to a `track()` call upstream.
+ */
+function tiktokPropertiesFor(
+  properties?: EventProperties,
+): TikTokProperties | undefined {
+  if (!properties) return undefined;
+
+  const plan = typeof properties.plan === "string" ? properties.plan : undefined;
+  const value =
+    typeof properties.value === "number" && Number.isFinite(properties.value)
+      ? properties.value
+      : undefined;
+  const currency =
+    properties.currency === "NGN" || properties.currency === "USD"
+      ? properties.currency
+      : undefined;
+
+  if (!plan && value === undefined && !currency) return undefined;
+
+  return {
+    ...(plan ? { content_id: plan, content_type: "product" as const } : {}),
+    ...(value !== undefined ? { value } : {}),
+    ...(currency ? { currency } : {}),
+  };
+}
+
+/* ══ Emit ═════════════════════════════════════════════════════════ */
+
 export function track(
   event: AnalyticsEvent,
   properties?: EventProperties,
 ): void {
-  if (!ready) return;
-  try {
-    posthog.capture(event, properties);
-  } catch {
-    // Never let telemetry break a user action.
+  // PostHog and TikTok are independent. The early return used to sit
+  // at the top of this function; it must not, or a missing PostHog key
+  // would silently take the ad pixel down with it.
+  if (ready) {
+    try {
+      posthog.capture(event, properties);
+    } catch {
+      // Never let telemetry break a user action.
+    }
   }
+
+  const tiktokEvent = TIKTOK_EVENT_FOR[event];
+  if (tiktokEvent) ttqTrack(tiktokEvent, tiktokPropertiesFor(properties));
 }
 
 export function trackPageView(path: string): void {

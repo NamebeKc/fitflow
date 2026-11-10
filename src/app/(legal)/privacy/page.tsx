@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="October 2026">
+    <LegalPage title="Privacy Policy" updated="November 2026">
       <Section heading="The short version">
         <p>
           AdimFit stores what you tell it about your training so your coach
@@ -268,12 +268,33 @@ export default function PrivacyPage() {
               tied to a random account identifier. We do not send your
               name, email, message content, or workout notes to PostHog.
             </>,
+            <>
+              <strong className="font-medium text-ink">TikTok</strong> —
+              advertising measurement. We run ads on TikTok, and the
+              TikTok pixel on this site tells TikTok which of its ads led
+              to a visit, a signup, or a subscription. It sets its own
+              cookies and receives the pages you open, your IP address and
+              your browser. It is the only advertising network on this
+              site, and it is told four things and no more: a page was
+              viewed, a price page was reached, a checkout was started, a
+              payment completed — with the plan and its price attached to
+              the last two. We never send TikTok your name, email, phone
+              number, or anything about your body, your training, your
+              measurements or your conversations with the coach. Blocking
+              it changes nothing about how AdimFit works for you.
+            </>,
           ]}
         />
         <p>
           These providers may store and process data outside your country,
           including in the United States and Europe. We do not sell your
-          data or share it with advertisers or data brokers.
+          data and we do not share it with data brokers. The single
+          exception to &ldquo;no advertisers&rdquo; is the TikTok
+          measurement described above, which exists so we can tell which
+          ads are worth paying for; it is limited to the four events named
+          there. Nothing about your health, your body or your training is
+          sent to an advertiser, and no amount of advertising spend will
+          change that.
         </p>
         <p>
           A trainer, gym or health plan you have connected to is{" "}
