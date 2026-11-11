@@ -2,30 +2,28 @@
 "use client";
 
 import { Suspense, useEffect, useRef } from "react";
-import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { TIKTOK_BOOTSTRAP, ttqPage } from "@/lib/tiktok";
+import { ttqPage } from "@/lib/tiktok";
 
 /**
- * Loads the TikTok advertising pixel and keeps its page views honest
- * across client-side navigation.
+ * Keeps TikTok's page views honest across client-side navigation.
  *
- * Renders no markup. Mounted once, in the root layout, OUTSIDE
- * `AuthProvider` — unlike `AnalyticsProvider` it has no reason to know
- * who is signed in, and keeping it outside makes that structural
- * rather than a promise in a comment.
+ * THE PIXEL ITSELF IS NOT LOADED HERE. Its bootstrap is rendered into
+ * <head> by the root layout, in the server HTML, which is where
+ * TikTok's installation instructions put it and where it has to be to
+ * count visitors who leave before React hydrates.
  *
- * `afterInteractive` rather than `beforeInteractive`: an ad pixel is
- * never on the critical path for rendering a page, and loading it
- * ahead of the app would put a third-party network round trip in front
- * of first paint on exactly the mobile connections this product is
- * sold on.
+ * What is left for this component is the half of the job a <head>
+ * script cannot do. The bootstrap's `ttq.page()` fires once per real
+ * browser page load; the App Router navigates on the client, so
+ * without the effect below a visitor who lands on the home page and
+ * reads four more would report as a single page view — and every
+ * TikTok funnel built on that would be measuring the wrong thing.
  *
- * The inner component reads search params, which Next.js requires to
- * sit inside a Suspense boundary; the wrapper provides it.
+ * Renders no markup.
  */
-export function TikTokPixel() {
+export function TikTokPageViews() {
   return (
     <Suspense fallback={null}>
       <TikTokTracker />
@@ -38,10 +36,12 @@ function TikTokTracker() {
   const searchParams = useSearchParams();
 
   /**
-   * The bootstrap fires the first page view itself. Without this guard
-   * the landing page is counted twice — which inflates the denominator
-   * of every funnel TikTok optimises against and makes the campaign
-   * look worse than it is.
+   * The bootstrap has already reported the landing page by the time
+   * any of this runs — `beforeInteractive` guarantees the ordering,
+   * so this is a known duplicate rather than a possible one. Without
+   * the guard the entry page is counted twice, which inflates the
+   * denominator of every funnel TikTok optimises against and makes
+   * the campaign look worse than it is.
    */
   const firstRun = useRef(true);
 
@@ -57,13 +57,5 @@ function TikTokTracker() {
     // `ttq.page()` takes no arguments and reads `location` itself.
   }, [pathname, searchParams]);
 
-  return (
-    <Script
-      id="tiktok-pixel"
-      strategy="afterInteractive"
-      // The vendor bootstrap. It builds the method queue and injects
-      // the remote SDK; there is no non-inline form of it.
-      dangerouslySetInnerHTML={{ __html: TIKTOK_BOOTSTRAP }}
-    />
-  );
+  return null;
 }

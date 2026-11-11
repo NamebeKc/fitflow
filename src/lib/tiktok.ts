@@ -93,19 +93,25 @@ declare global {
  * silently drops those calls. This is the vendor's supported
  * integration and the diff against their console is zero.
  *
+ * This string is rendered into <head> by the root layout, in the
+ * server HTML, which is where TikTok's installation instructions put
+ * it. See the layout for why that placement is load-bearing rather
+ * than ceremonial.
+ *
  * `ttq.page()` AT THE END IS LEFT IN, AND IT IS THE ONLY PAGE VIEW
  * FIRED ON FIRST LOAD. The App Router navigates on the client, so the
- * browser fires one real page load per session; on its own this call
- * would report a single page view for an entire visit. The rest come
- * from `TikTokPixel.tsx`, which watches `usePathname` and SKIPS ITS
+ * browser fires one real page load per visit; on its own this call
+ * would report a single page view for the whole of it. The rest come
+ * from `TikTokPageViews`, which watches `usePathname` and SKIPS ITS
  * FIRST RUN so the two never both report the landing page.
  *
- * The split looks arbitrary and is not. A React effect can run before
- * an `afterInteractive` script has executed, so a first page view
- * fired from React races the bootstrap and is lost when it wins;
- * fired from the bootstrap it cannot be, because the queue it needs
- * is built on the line above. This is also TikTok's own documented
- * single-page-app guidance.
+ * The split is only safe because of where this runs. A head script
+ * executes before hydration, so the bootstrap is always first and the
+ * React guard is suppressing a duplicate that is certain rather than
+ * likely. Were this moved to `afterInteractive` the ordering would
+ * invert on slow connections and the landing page view would be
+ * dropped instead of doubled — so moving it is not a free change.
+ * This is also TikTok's own documented single-page-app guidance.
  */
 export const TIKTOK_BOOTSTRAP = `
 !function (w, d, t) {
