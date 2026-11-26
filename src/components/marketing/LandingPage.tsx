@@ -618,6 +618,20 @@ function Footer() {
             >
               For trainers
             </Link>
+            {/*
+              FOR HEALTH PLANS, beside For trainers and for the same
+              reason. It is a third audience — an HMO buyer, not a
+              member and not a coach — and a third call to action in
+              the header would compete with the one this page exists
+              for. Its traffic arrives from email, search and the
+              research pages; this link stops it being an orphan.
+            */}
+            <Link
+              href="/hmos"
+              className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+            >
+              For health plans
+            </Link>
             <Link
               href="/research"
               className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"

@@ -112,6 +112,20 @@ export type AnalyticsEvent =
 
   | "partner_apply_started"
   | "partner_apply_completed"
+  // ── Health plans ─────────────────────────────────────────────────
+  //
+  // `started` fires on the FIRST ANSWER, not on mount. Fired on
+  // mount it would count everyone who scrolled past the form, which
+  // makes completion look catastrophic and measures scroll depth
+  // rather than the thing that can be changed.
+  //
+  // No property on any of these carries a name, an address or an
+  // organisation. The qualifying answers are categories — lives
+  // band, driver, timeline — and they are the only reason to send
+  // an event at all: the useful question is which bands abandon.
+  | "hmo_enquiry_started"
+  | "hmo_enquiry_step_completed"
+  | "hmo_enquiry_completed"
   // ── Consent grants ───────────────────────────────────────────────
   //
   // The funnel that matters is prompted → given, because the whole

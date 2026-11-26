@@ -200,6 +200,18 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Enquiries from health plans, written by /api/hmo/enquiry.
+    //
+    // The one collection on this site a person with no account can
+    // cause a write to, which is why it is named here rather than
+    // left to the catch-all. It holds a named individual at a named
+    // employer who has not consented to anything beyond being
+    // replied to — so a browser can neither read it back nor amend
+    // it, and nothing in the app ever renders it.
+    match /hmoEnquiries/{enquiryId} {
+      allow read, write: if false;
+    }
+
     // The founding-seat counter. Read by the browser only through
     // /api/founding, never directly — a client that can write it can
     // fake scarcity, and one that can read it gains nothing the API

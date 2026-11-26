@@ -2,6 +2,7 @@
 import type { MetadataRoute } from "next";
 
 import { GUIDES } from "@/content/guides";
+import { ARTICLE as NIGERIA_HMO_ARTICLE } from "@/content/research/nigerian-hmos-and-activity";
 import { USE_CASES } from "@/content/use-cases";
 import { absoluteUrl } from "@/lib/site";
 
@@ -66,8 +67,23 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     })),
     {
+      // The health-plan front door. Same priority as /trainers: a
+      // second B2B audience arriving from email and search, and the
+      // destination every research page points at.
+      url: absoluteUrl("/hmos"),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: absoluteUrl("/research/does-exercise-reduce-health-insurance-claims"),
       lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: absoluteUrl(`/research/${NIGERIA_HMO_ARTICLE.slug}`),
+      lastModified: new Date(`${NIGERIA_HMO_ARTICLE.modified}T00:00:00Z`),
       changeFrequency: "monthly",
       priority: 0.8,
     },

@@ -4,6 +4,10 @@ import Link from "next/link";
 import Image from "next/image";
 
 import { ARTICLE, CITATIONS } from "@/content/research/exercise-and-claims";
+import {
+  ARTICLE as NIGERIA_ARTICLE,
+  CITATIONS as NIGERIA_CITATIONS,
+} from "@/content/research/nigerian-hmos-and-activity";
 import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 
 /**
@@ -37,7 +41,33 @@ export const metadata: Metadata = {
   },
 };
 
-const ARTICLES = [ARTICLE];
+/**
+ * Newest first. The second article is the Nigerian market read; the
+ * first is the global clinical one. Kept as separate entries rather
+ * than merged because a reader searching one is not searching the
+ * other — see the header of each content file.
+ */
+const ARTICLES = [
+  { ...NIGERIA_ARTICLE, sources: NIGERIA_CITATIONS.length },
+  { ...ARTICLE, sources: CITATIONS.length },
+];
+
+/**
+ * Both of these were hardcoded to the first article's values — the
+ * date as the literal string "21 September 2026", the count as
+ * `CITATIONS.length` from the one imported module. With a single
+ * entry they were indistinguishable from correct. The second article
+ * is what made them wrong, and it would have shipped stamped with the
+ * first one's publication date.
+ */
+function longDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 export default function ResearchIndexPage() {
   return (
@@ -86,11 +116,13 @@ export default function ResearchIndexPage() {
                 className="group block rounded-lg border border-rule bg-paper-raised p-6 outline-none transition-colors hover:border-moss/25 focus-visible:ring-2 focus-visible:ring-moss sm:p-8"
               >
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-faint">
-                  <time dateTime={article.published}>21 September 2026</time>
+                  <time dateTime={article.published}>
+                    {longDate(article.published)}
+                  </time>
                   <span className="px-2 text-ink-faint">·</span>
                   {article.readingMinutes} min
                   <span className="px-2 text-ink-faint">·</span>
-                  {CITATIONS.length} sources
+                  {article.sources} sources
                 </p>
 
                 <h2 className="mt-4 text-2xl font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
