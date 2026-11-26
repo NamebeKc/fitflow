@@ -90,6 +90,64 @@ export const revalidate = 86400;
 const PAGE_URL = absoluteUrl("/hmos");
 const RESEARCH_URL = absoluteUrl(`/research/${NIGERIA_ARTICLE.slug}`);
 
+/**
+ * ── THE PHOTOGRAPHS ─────────────────────────────────────────────────
+ * Three, each attached to an argument, and none of them decoration.
+ *
+ * This page's credibility rests on its restraint, so the test every
+ * image had to pass was whether a reader who looked at it understood
+ * something faster than the paragraph beside it could tell them. A
+ * fourth was cut for failing that.
+ *
+ * WHAT WAS DELIBERATELY NOT MADE: a mocked-up HMO dashboard. It is
+ * the obvious image for a page like this and it would have been a
+ * fabricated record — invented claims figures and engagement rates,
+ * rendered to look like a real report, on a page whose whole argument
+ * is that nobody in this market publishes real ones. The caption
+ * under each photograph says what it is for the same reason.
+ *
+ * Every one carries a caption rather than floating free, because an
+ * uncaptioned photograph of a person on a B2B page reads as stock.
+ */
+interface FigureProps {
+  src: string;
+  alt: string;
+  caption: string;
+  /** Only the first image on the page should load eagerly. */
+  priority?: boolean;
+  className?: string;
+}
+
+function Figure({ src, alt, caption, priority, className }: FigureProps) {
+  return (
+    <figure className={className}>
+      <div className="overflow-hidden rounded-lg border border-rule bg-paper-sunken">
+        <Image
+          src={src}
+          alt={alt}
+          // The real dimensions of the files in public/hmo. Declared
+          // rather than inferred so the browser reserves the right
+          // box before the bytes arrive — on the slow connections
+          // this page is about, a wrong ratio here is a visible jump.
+          width={1600}
+          height={1062}
+          priority={priority}
+          // Explicit `sizes` matters more here than on most pages:
+          // this one argues that a member's connection is the binding
+          // constraint, and shipping a 2048px file to a phone on 2G
+          // while making that argument would be its own answer.
+          sizes="(max-width: 768px) 100vw, (max-width: 1180px) 90vw, 820px"
+          quality={72}
+          className="h-auto w-full"
+        />
+      </div>
+      <figcaption className="mt-3 text-[13px] leading-relaxed text-ink-faint">
+        {caption}
+      </figcaption>
+    </figure>
+  );
+}
+
 export default function HmoPage() {
   const graph = {
     "@context": "https://schema.org",
@@ -202,6 +260,14 @@ export default function HmoPage() {
             Read the evidence first
           </Link>
         </div>
+
+        <Figure
+          priority
+          className="mt-16"
+          src="/hmo/morning-walk.webp"
+          alt="A woman walking along a quiet residential street in Lagos in early morning light."
+          caption="The member this is for is not a gym member. Nigerian physical inactivity doubled in twenty-five years, and the gains in both the mortality and the cost data are steepest among the people doing least."
+        />
       </section>
 
       {/* ── The burden ──────────────────────────────────────────── */}
@@ -346,21 +412,28 @@ export default function HmoPage() {
 
       {/* ── Reach ───────────────────────────────────────────────── */}
       <section className="border-y border-rule">
-        <div className="mx-auto w-full max-w-[820px] px-6 py-14 md:px-8 md:py-16">
-          <h2 className="text-[1.5rem] font-semibold leading-tight tracking-[-0.02em]">
-            {REACH.heading}
-          </h2>
-          <p className="mt-4 text-[16px] leading-[1.7] text-ink-muted">
-            {REACH.body}
-          </p>
-          <a
-            href={hmoSource(REACH.sourceId).url}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="mt-4 inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint underline decoration-rule underline-offset-4 outline-none transition-colors hover:text-moss focus-visible:ring-2 focus-visible:ring-moss"
-          >
-            Source
-          </a>
+        <div className="mx-auto grid w-full max-w-[1180px] items-center gap-10 px-6 py-14 md:grid-cols-2 md:gap-14 md:px-8 md:py-20">
+          <div>
+            <h2 className="text-[1.5rem] font-semibold leading-tight tracking-[-0.02em]">
+              {REACH.heading}
+            </h2>
+            <p className="mt-4 text-[16px] leading-[1.7] text-ink-muted">
+              {REACH.body}
+            </p>
+            <a
+              href={hmoSource(REACH.sourceId).url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="mt-4 inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint underline decoration-rule underline-offset-4 outline-none transition-colors hover:text-moss focus-visible:ring-2 focus-visible:ring-moss"
+            >
+              Source
+            </a>
+          </div>
+          <Figure
+            src="/hmo/the-phone-they-have.webp"
+            alt="A man in his late thirties in a Lagos apartment, holding a scuffed older Android phone with its screen dark."
+            caption="Roughly 37% of Nigerian mobile connections were still 2G at the end of 2025. A web app opens from a link; a 60MB download does not."
+          />
         </div>
       </section>
 
@@ -372,6 +445,13 @@ export default function HmoPage() {
         <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-muted">
           {PILOT.body}
         </p>
+
+        <Figure
+          className="mt-12"
+          src="/hmo/no-gym-required.webp"
+          alt="A woman partway through a bodyweight squat on a mat in her living room, late afternoon light."
+          caption="A gym benefit reaches people who already exercise. The cohort worth targeting is the one with no gym, no equipment and no habit yet — which is also where the claims risk sits."
+        />
 
         <ol className="mt-12 space-y-8">
           {PILOT.steps.map((step, index) => (
