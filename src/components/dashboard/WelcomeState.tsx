@@ -46,7 +46,7 @@ export function WelcomeState({ displayName, hasProfile }: WelcomeStateProps) {
             done={hasProfile}
           />
           <StepLink
-            href="/log"
+            href="/workout?tab=history"
             icon={ClipboardList}
             step="02"
             title="Log your first workout"

@@ -8,8 +8,7 @@ import { Check, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { activityLabel } from "@/lib/profile";
 import { intensityLabel } from "@/lib/workouts";
-import { findExerciseVideo } from "@/lib/exercise-videos";
-import { ExerciseVideoLink } from "@/components/coach/ExerciseVideoLink";
+import { ExerciseDemo } from "@/components/exercise/ExerciseDemo";
 import type { DayPlan } from "@/lib/plans";
 
 interface PlanCardProps {
@@ -83,10 +82,6 @@ export function PlanCard({ plan, completed, onLog }: PlanCardProps) {
       <ul className="divide-y divide-rule">
         {plan.exercises.map((exercise, index) => {
           const checked = done.has(index);
-          // A demo for THIS exercise, looked up by name. Not every
-          // prescribed movement is in the library, so the control only
-          // appears when there is genuinely something to play.
-          const video = findExerciseVideo(exercise.name);
 
           return (
             <li
@@ -139,7 +134,8 @@ export function PlanCard({ plan, completed, onLog }: PlanCardProps) {
                 </span>
               </button>
 
-              {video && <ExerciseVideoLink video={video} compact />}
+              {/* Renders nothing when no demo exists for this name. */}
+              <ExerciseDemo name={exercise.name} />
             </li>
           );
         })}

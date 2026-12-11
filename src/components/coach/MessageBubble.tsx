@@ -4,7 +4,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
-import { ExerciseVideoLink } from "@/components/coach/ExerciseVideoLink";
+import { ExerciseDemo } from "@/components/exercise/ExerciseDemo";
 import type { ExerciseVideo } from "@/lib/exercise-videos";
 
 interface MessageBubbleProps {
@@ -98,7 +98,7 @@ export function MessageBubble({
         {!isUser && videos && videos.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-0.5">
             {videos.map((video) => (
-              <ExerciseVideoLink key={video.id} video={video} />
+              <ExerciseDemo key={video.id} name={video.exercise} variant="chip" />
             ))}
           </div>
         )}

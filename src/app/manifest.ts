@@ -62,9 +62,9 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Log a workout",
-        short_name: "Log",
-        url: "/log",
+        name: "Today's workout",
+        short_name: "Workout",
+        url: "/workout",
         icons: [{ src: "/icon-192.png", sizes: "192x192" }],
       },
     ],

@@ -33,7 +33,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", shortLabel: "Home", href: "/today", icon: LayoutDashboard },
   { label: "AI Coach", shortLabel: "Coach", href: "/coach", icon: Sparkles },
-  { label: "Workout Log", shortLabel: "Log", href: "/log", icon: Dumbbell },
+  { label: "Workout", shortLabel: "Workout", href: "/workout", icon: Dumbbell },
   {
     label: "Progress",
     shortLabel: "Progress",

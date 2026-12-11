@@ -48,6 +48,14 @@ const APEX_HOST = "adimfit.com";
 const nextConfig: NextConfig = {
   async redirects() {
     return [
+      // The Log tab became History inside the Workout tab. Kept as a
+      // redirect so bookmarks, the PWA shortcut, push links and the
+      // session-timer handoff ("log this session") still land right.
+      {
+        source: "/log",
+        destination: "/workout?tab=history",
+        permanent: false,
+      },
       {
         source: "/:path((?!__/).*)",
         has: [{ type: "host", value: `www.${APEX_HOST}` }],

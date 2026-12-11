@@ -12,6 +12,7 @@ import { TabGuide } from "@/components/onboarding/TabGuide";
 import { BaselinePrompt } from "@/components/onboarding/BaselinePrompt";
 import { CoachQuickActions } from "@/components/dashboard/CoachQuickActions";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
+import { TodayWorkoutCard } from "@/components/dashboard/TodayWorkoutCard";
 import { WeeklySummary } from "@/components/dashboard/WeeklySummary";
 import { WelcomeState } from "@/components/dashboard/WelcomeState";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -109,6 +110,8 @@ export default function DashboardPage() {
 
       {showDashboard && (
         <>
+          <TodayWorkoutCard />
+
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <WeeklySummary stats={stats} />

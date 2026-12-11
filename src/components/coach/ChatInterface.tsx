@@ -574,16 +574,16 @@ export function ChatInterface() {
             {/*
               A pilot user did 300 skips, asked the coach to log them,
               was correctly refused, and concluded manual logging wasn't
-              possible — with the Log tab one tap away. This line exists
+              possible — with the Log tab (now Workout → History) one tap away. This line exists
               so nobody reaches that conclusion again.
             */}
             <p className="max-w-sm text-[13px] leading-relaxed text-ink-muted">
               Already trained today?{" "}
               <Link
-                href="/log"
+                href="/workout?tab=history"
                 className="text-moss underline underline-offset-4 transition-colors hover:text-moss"
               >
-                Record it on the Log tab
+                Record it on the Workout tab
               </Link>{" "}
               — the coach picks it up from there.
             </p>

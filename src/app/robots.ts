@@ -41,6 +41,7 @@ const PRIVATE_PATHS = [
   "/today",
   "/coach",
   "/log",
+  "/workout",
   "/profile",
   "/progress",
   "/billing",

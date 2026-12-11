@@ -49,6 +49,17 @@ export type AnalyticsEvent =
   | "session_timer_started"
   | "session_timer_stopped"
   | "screen_wake_lock_toggled"
+  // ── Workout tab ──────────────────────────────────────────────────
+  | "workout_tab_switched"
+  | "workout_day_selected"
+  | "plan_builder_opened"
+  | "plan_builder_submitted"
+  | "plan_builder_previewed"
+  | "plan_builder_declined"
+  | "session_started"
+  | "session_resumed"
+  | "session_set_completed"
+  | "session_discarded"
   // ── Logging ──────────────────────────────────────────────────────
   | "workout_log_started"
   | "workout_log_completed"

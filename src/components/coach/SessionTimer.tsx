@@ -143,7 +143,7 @@ export function SessionTimer() {
             >
               {justLogged} min ready —{" "}
               <Link
-                href="/log"
+                href="/workout?tab=history"
                 className="font-medium text-moss underline-offset-2 hover:underline"
               >
                 log it

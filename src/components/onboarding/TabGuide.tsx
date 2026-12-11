@@ -53,10 +53,10 @@ const TABS: TabEntry[] = [
   },
   {
     icon: Dumbbell,
-    label: "Log",
-    href: "/log",
+    label: "Workout",
+    href: "/workout",
     description:
-      "Record anything you've done — walks, lifts, a run. Three taps.",
+      "Today's session with every move animated. Or have the coach build one, or log what you did.",
   },
   {
     icon: TrendingUp,

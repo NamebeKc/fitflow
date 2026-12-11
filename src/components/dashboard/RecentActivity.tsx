@@ -46,7 +46,7 @@ export function RecentActivity({ workouts, limit = 4 }: RecentActivityProps) {
         </p>
         {workouts.length > 0 && (
           <Link
-            href="/log"
+            href="/workout?tab=history"
             className="font-mono text-[10px] uppercase tracking-[0.12em] text-moss outline-none transition-colors hover:text-moss focus-visible:ring-2 focus-visible:ring-moss"
           >
             View all
@@ -64,7 +64,7 @@ export function RecentActivity({ workouts, limit = 4 }: RecentActivityProps) {
             starts learning from them.
           </p>
           <Link
-            href="/log"
+            href="/workout?tab=history"
             className="inline-flex items-center gap-1.5 rounded-full border border-moss/25 bg-lime-wash px-4 py-2 text-sm font-medium text-moss outline-none transition-all hover:bg-lime-wash focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px"
           >
             <Plus className="size-3.5" strokeWidth={2.5} />

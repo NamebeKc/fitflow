@@ -120,8 +120,10 @@ const MOVEMENTS: Movement[] = [
   { id: "bench-press", exercise: "Bench press", pattern: /\b(dumbbell |barbell |incline |flat |close[- ]?grip )?bench press(es)?\b/i },
   { id: "overhead-press", exercise: "Overhead press", pattern: /\b(overhead|shoulder|military|arnold) press(es)?\b/i },
   { id: "dip", exercise: "Dip", pattern: /\b(tricep |chest |bench )?dips?\b/i },
+  // Rear delt BEFORE chest fly: "reverse fly" and "reverse pec deck"
+  // contain "fly" and "pec deck", and first match wins.
+  { id: "rear-delt-fly", exercise: "Rear delt fly", pattern: /\brear (delt|deltoid) (fl(y|ies)|raises?|rows?)\b|\breverse (pec deck|fl(y|ies))\b|\brear delt machine\b/i },
   { id: "chest-fly", exercise: "Chest fly", pattern: /\b(chest |pec |dumbbell )?fl(y|ies)\b|\bpec deck\b/i },
-  { id: "rear-delt-fly", exercise: "Rear delt fly", pattern: /\brear (delt|deltoid) fl(y|ies)\b|\breverse fl(y|ies)\b/i },
   { id: "lateral-raise", exercise: "Lateral raise", pattern: /\b(lateral|side) raises?\b/i },
   { id: "front-raise", exercise: "Front raise", pattern: /\bfront raises?\b/i },
   { id: "tricep-extension", exercise: "Tricep extension", pattern: /\btricep(s)? (extension|pushdown|kickback)s?\b|\bskull ?crushers?\b/i },
@@ -141,10 +143,13 @@ const MOVEMENTS: Movement[] = [
   { id: "face-pull", exercise: "Face pull", pattern: /\bface pulls?\b/i },
   { id: "shrug", exercise: "Shrug", pattern: /\bshrugs?\b/i },
   { id: "bicep-curl", exercise: "Bicep curl", pattern: /\b(bicep|hammer|preacher|dumbbell|barbell)? ?curls?\b/i },
+  // Upright row BEFORE row: it trains the shoulders, not the back, and
+  // the generic row pattern below would otherwise swallow it.
+  { id: "upright-row", exercise: "Upright row", pattern: /\bupright rows?\b/i },
   {
     id: "row",
     exercise: "Dumbbell row",
-    pattern: /\b(dumbbell |bent[- ]?over |single[- ]?arm |barbell |seated |cable |upright )?rows?\b/i,
+    pattern: /\b(dumbbell |bent[- ]?over |single[- ]?arm |barbell |seated |cable )?rows?\b/i,
     youtubeId: "roCP6wCXPqo",
     title: "How to Perfect Your Dumbbell Row",
   },
@@ -223,6 +228,14 @@ export function findExerciseVideos(text: string): ExerciseVideo[] {
 export function findExerciseVideo(name: string): ExerciseVideo | null {
   for (const movement of MOVEMENTS) {
     if (movement.pattern.test(name)) return toVideo(movement);
+  }
+  return null;
+}
+
+/** The movement id a name resolves to, for the animated-demo layer. */
+export function findMovementId(name: string): string | null {
+  for (const movement of MOVEMENTS) {
+    if (movement.pattern.test(name)) return movement.id;
   }
   return null;
 }
