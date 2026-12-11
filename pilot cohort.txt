@@ -1,1 +1,8 @@
 "vivianokeke950@gmail.com","jemimahadalemo@gmail.com","obichukwudin@gmail.com","youngjoey242@gmail.com","favourbabe12@gmail.com"
+
+node scripts/grant-access.mjs vivianokeke950@gmail.com,jemimahadalemo@gmail,youngjoey242@gmail.com,favourbabe12@gmail.com,obichukwudin@gmail.com 90 "pilot cohort"
+
+
+"jemimahadalemo@gmail.com" | ForEach-Object {node scripts/grant-access.mjs $_ 90 "pilot cohort"}
+
+
