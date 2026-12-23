@@ -41,7 +41,16 @@ import {
  * to display a number nobody is looking at.
  * ─────────────────────────────────────────────────────────────────────
  */
-export function SessionTimer() {
+interface SessionTimerProps {
+  /**
+   * Inline variant for the Coach toolbar: no card, no date, one control.
+   * The behaviour — timestamps, persistence, the log handoff — is the
+   * same component; only the chrome changes.
+   */
+  compact?: boolean;
+}
+
+export function SessionTimer({ compact = false }: SessionTimerProps = {}) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [justLogged, setJustLogged] = useState<number | null>(null);
@@ -102,6 +111,52 @@ export function SessionTimer() {
   }, [startedAt]);
 
   const running = startedAt !== null;
+
+  if (compact) {
+    return (
+      <div className="flex shrink-0 items-center gap-2">
+        {running && (
+          <span
+            className="font-mono text-sm tabular-nums leading-none text-moss"
+            aria-live="off"
+          >
+            {formatElapsed(elapsed)}
+          </span>
+        )}
+        {!running && justLogged !== null && (
+          <Link
+            href="/workout?tab=history"
+            className="shrink-0 text-[12px] font-medium text-moss underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-moss"
+          >
+            Log {justLogged} min
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={running ? handleStop : handleStart}
+          aria-label={running ? "Stop the session timer" : "Start timing this session"}
+          className={cn(
+            "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold outline-none transition-all focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px",
+            running
+              ? "bg-lime text-on-lime hover:bg-lime-press"
+              : "border border-rule bg-paper-sunken text-ink-muted hover:border-moss/25 hover:text-ink",
+          )}
+        >
+          {running ? (
+            <>
+              <Square className="size-3" strokeWidth={2.5} fill="currentColor" />
+              Stop
+            </>
+          ) : (
+            <>
+              <Play className="size-3" strokeWidth={2.5} fill="currentColor" />
+              Session
+            </>
+          )}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -67,7 +67,16 @@ const WELCOME_PROMPT =
  * reason about "today" in the user's local terms rather than the
  * server's.
  */
-export function ChatInterface() {
+interface ChatInterfaceProps {
+  /**
+   * Controls rendered in the transcript's top bar — the Coach page puts
+   * the session and rest timers here, so they cost one 48px row instead
+   * of two full cards above the conversation.
+   */
+  toolbar?: React.ReactNode;
+}
+
+export function ChatInterface({ toolbar }: ChatInterfaceProps = {}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [isThinking, setIsThinking] = useState(false);
@@ -490,14 +499,20 @@ export function ChatInterface() {
         a normal thing to want, and a control that appears and vanishes
         is one people never learn is there.
       */}
-      <div className="flex items-center justify-between border-b border-rule px-4 py-2.5 md:px-6">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted">
-          {visibleMessages.length > 0
-            ? `${visibleMessages.length} message${
-                visibleMessages.length === 1 ? "" : "s"
-              }`
-            : "New conversation"}
-        </p>
+      <div className="flex min-h-12 items-center justify-between gap-2 border-b border-rule px-3 py-2 md:px-4">
+        {toolbar ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            {toolbar}
+          </div>
+        ) : (
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted">
+            {visibleMessages.length > 0
+              ? `${visibleMessages.length} message${
+                  visibleMessages.length === 1 ? "" : "s"
+                }`
+              : "New conversation"}
+          </p>
+        )}
 
         {confirmingClear ? (
           <div className="flex items-center gap-1.5">
@@ -527,17 +542,18 @@ export function ChatInterface() {
             size="sm"
             onClick={() => setConfirmingClear(true)}
             disabled={isBusy || visibleMessages.length === 0}
-            className="h-8 gap-1.5 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted hover:bg-paper-sunken hover:text-ink disabled:opacity-40"
+            aria-label="Reset conversation"
+            className="h-8 shrink-0 gap-1.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted hover:bg-paper-sunken hover:text-ink disabled:opacity-40"
           >
             <RotateCcw className="size-3.5" strokeWidth={2} />
-            Reset
+            <span className={toolbar ? "hidden md:inline" : undefined}>Reset</span>
           </Button>
         )}
       </div>
 
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto scroll-smooth px-6 py-6 md:px-8"
+        className="flex-1 overflow-y-auto scroll-smooth px-4 py-4 md:px-8 md:py-6"
       >
         {isLoadingHistory ? (
           <TranscriptSkeleton />

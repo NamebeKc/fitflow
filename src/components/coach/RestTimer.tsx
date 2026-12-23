@@ -39,7 +39,12 @@ const PRESETS = [
   { label: "3:00", seconds: 180 },
 ];
 
-export function RestTimer() {
+interface RestTimerProps {
+  /** Inline variant for the Coach toolbar: no card around it. */
+  compact?: boolean;
+}
+
+export function RestTimer({ compact = false }: RestTimerProps = {}) {
   const prefersReducedMotion = useReducedMotion();
   const wakeLock = useWakeLock();
 
@@ -152,13 +157,25 @@ export function RestTimer() {
   /* ── Idle: presets only ─────────────────────────────────────────── */
   if (!isActive && !finished) {
     return (
-      <div className="flex items-center gap-2 overflow-x-auto rounded-md border border-rule bg-paper-raised px-3 py-2">
+      <div
+        className={cn(
+          "flex items-center gap-2 overflow-x-auto",
+          compact
+            ? "min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "rounded-md border border-rule bg-paper-raised px-3 py-2",
+        )}
+      >
         <TimerIcon
           className="size-3.5 shrink-0 text-ink-muted"
           strokeWidth={2}
           aria-hidden
         />
-        <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted">
+        <span
+          className={cn(
+            "shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted",
+            compact && "hidden sm:inline",
+          )}
+        >
           Rest
         </span>
 
@@ -184,7 +201,8 @@ export function RestTimer() {
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-md border px-3 py-2 transition-colors",
+        "relative overflow-hidden rounded-md border transition-colors",
+        compact ? "min-w-0 flex-1 px-2.5 py-0.5" : "px-3 py-2",
         finished
           ? "border-moss bg-lime-wash"
           : "border-rule bg-paper-raised",
@@ -223,7 +241,8 @@ export function RestTimer() {
           role="status"
           aria-live="polite"
           className={cn(
-            "font-mono text-xl tabular-nums tracking-tight",
+            "font-mono tabular-nums tracking-tight",
+            compact ? "text-base" : "text-xl",
             finished ? "text-moss" : "text-ink",
           )}
         >
@@ -231,20 +250,22 @@ export function RestTimer() {
         </p>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {wakeLock.supported && <KeepAwakeToggle wakeLock={wakeLock} />}
+          {/* The compact toolbar offers this while idle; mid-countdown the
+              row needs its width for pause and reset. */}
+          {wakeLock.supported && !compact && <KeepAwakeToggle wakeLock={wakeLock} />}
 
           {!finished &&
             (isRunning ? (
-              <TimerButton onClick={pause} label="Pause timer">
+              <TimerButton onClick={pause} label="Pause timer" small={compact}>
                 <Pause className="size-3.5" strokeWidth={2.5} />
               </TimerButton>
             ) : (
-              <TimerButton onClick={resume} label="Resume timer" accent>
+              <TimerButton onClick={resume} label="Resume timer" accent small={compact}>
                 <Play className="size-3.5" strokeWidth={2.5} />
               </TimerButton>
             ))}
 
-          <TimerButton onClick={reset} label="Reset timer">
+          <TimerButton onClick={reset} label="Reset timer" small={compact}>
             <RotateCcw className="size-3.5" strokeWidth={2.5} />
           </TimerButton>
         </div>
@@ -294,11 +315,13 @@ function TimerButton({
   onClick,
   label,
   accent = false,
+  small = false,
   children,
 }: {
   onClick: () => void;
   label: string;
   accent?: boolean;
+  small?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -307,7 +330,8 @@ function TimerButton({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "flex size-8 items-center justify-center rounded-full outline-none transition-all focus-visible:ring-2 focus-visible:ring-moss active:scale-95",
+        "flex items-center justify-center rounded-full outline-none transition-all focus-visible:ring-2 focus-visible:ring-moss active:scale-95",
+        small ? "size-7" : "size-8",
         accent
           ? "bg-lime text-on-lime hover:bg-lime-press"
           : "border border-rule bg-paper-sunken text-ink-muted hover:text-ink",
