@@ -11,10 +11,19 @@ interface SocialLinksProps {
  * Four marks, linked out, in the footer.
  *
  * NO BRAND COLOURS ON HOVER. The obvious treatment is to light each
- * icon up in its platform colour. It is wrong here for two reasons:
- * X's black is invisible on an obsidian footer, and four saturated
- * brand colours arriving at once turns a quiet footer into a toolbar
- * from 2011. They inherit the footer's own white/50 → white and the
+ * icon up in its platform colour. It stays wrong, but HALF THIS
+ * PARAGRAPH'S REASONING EXPIRED. It used to read "X's black is
+ * invisible on an obsidian footer" — written when this page was dark.
+ * It is not: `--paper` is oklch(97.8%) and nothing applies `.dark`
+ * here, so X's black would be perfectly visible and Instagram's
+ * gradient and YouTube's red would both clear 3:1. The surviving
+ * reason is the second one, and it is enough: four saturated brand
+ * colours arriving at once turns a quiet footer into a toolbar from
+ * 2011.
+ *
+ * Same failure mode as the share card's indigo accent — a theme move
+ * that the comments did not follow. Worth checking any other comment
+ * in this directory that asserts a background colour. They inherit the footer's own white/50 → white and the
  * lime focus ring, exactly like the text links beside them, so the row
  * reads as part of the site rather than as borrowed furniture.
  *

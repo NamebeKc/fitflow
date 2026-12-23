@@ -62,7 +62,10 @@ export function LegalPage({ title, updated, children }: LegalPageProps) {
 
       <footer className="border-t border-rule">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-8 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted md:px-8">
-          <Link
+          <Link href="/about" className="transition-colors hover:text-ink">
+              About
+            </Link>
+            <Link
             href="/privacy"
             className="transition-colors hover:text-ink"
           >

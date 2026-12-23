@@ -5,6 +5,7 @@ import {
   buildNutritionContext,
   nutritionCoachingRules,
 } from "@/lib/nutrition";
+import { onboardingCoachingRules } from "@/lib/onboarding-coaching";
 import {
   activityLabel,
   calculateBmi,
@@ -21,6 +22,7 @@ import {
   intensityLabel,
   type WorkoutEntry,
 } from "@/lib/workouts";
+import type { CoachAssignment } from "@/lib/coach-link";
 
 /**
  * ── COACH CONTEXT ───────────────────────────────────────────────────
@@ -29,10 +31,11 @@ import {
  * the one-shot plan builder at /api/workout-plan.
  *
  * Extracted from the chat route verbatim so both surfaces run under the
- * SAME safety rules, the same age and goal programming, and the same
- * cached static prefix. A second, hand-written prompt for the builder
- * would drift from this one within a month, and the drift would land
- * exactly where it hurts: injury and age guidance.
+ * SAME safety rules, the same age, goal and onboarding programming, the
+ * same trainer-assignment ownership rules, and the same cached static
+ * prefix. A second, hand-written prompt for the builder would drift
+ * from this one within a month, and the drift would land exactly where
+ * it hurts: injury and age guidance.
  * ─────────────────────────────────────────────────────────────────────
  */
 
@@ -259,6 +262,13 @@ const GOAL_RULES: Record<GoalId, string[]> = {
     "• Prioritise total work and elevated heart rate. Circuits, supersets, and short rest (30-60s).",
     "• 3-4 sets of 10-15 reps, or timed intervals. Pair upper and lower movements to keep intensity up.",
     "• Include 10-20 minutes of cardio or conditioning. Preserve muscle with resistance work — do not prescribe cardio alone.",
+  ],
+  "belly-fat": [
+    "• SPOT REDUCTION DOES NOT WORK, and this is the thing to be clear about early. Abdominal exercises build the muscle underneath; they do not burn the fat sitting on top of it. Visible abs come from overall body fat dropping far enough, plus a core that has actually been trained. Say this once, plainly, in the first session or two — then stop saying it.",
+    "• So programme for fat loss, not for crunches. Full-body resistance work, 3-4 sets of 8-15 reps, which is what keeps the weight they lose from coming off as muscle, plus 15-25 minutes of conditioning.",
+    "• Train the core directly two or three times a week, as part of the session rather than as the session. Anti-rotation and anti-extension work — planks, dead bugs, carries, hollow holds — before endless sit-ups.",
+    "• The number that moves first is waist measurement, not scale weight. Point them at logging it and compare across weeks, not days.",
+    "• NEVER estimate their body fat percentage, never predict how long it will take to see abs, and do not comment on their stomach. Naming the goal is not an invitation to assess them.",
   ],
   endurance: [
     "• Build aerobic base with progressive duration or distance, mostly at conversational pace.",
@@ -547,10 +557,84 @@ export function buildStaticRules(): string {
  * Everything specific to this user and this moment. Never cached —
  * it changes with each session logged and each day that passes.
  */
+/**
+ * ── WHO OWNS THE SESSION WHEN A HUMAN IS INVOLVED ───────────────────
+ * The trainer does, and this block is where that is settled.
+ *
+ * The ownership question is real: `users/{uid}/plans/{date}` is the
+ * AI's prescription and `users/{uid}/assignments/{date}` is the
+ * trainer's, and both render as a one-tap logging card. If the model
+ * also emitted a plan block for an assigned day the user would see
+ * two cards for one session, log one of them, and the trainer's
+ * dashboard would show the work they set as not done.
+ *
+ * So the resolution is stated rather than implied: on a day a human
+ * coach has set work, the model is a second pair of eyes and not a
+ * second programmer. It explains, adapts around the person's week,
+ * warns about safety — and emits no block, because a loggable card
+ * for that day already exists.
+ *
+ * THE SAFETY OVERRIDE IS NOT RELAXED BY ANY OF THIS. A trainer who
+ * has prescribed something dangerous for this person gets
+ * contradicted, plainly, to the person's face. Deferring to a human
+ * coach on preference is good manners; deferring on safety would make
+ * this the one surface in the app where the safety rules have an
+ * exception, and it does not get one.
+ */
+function buildAssignmentContext(
+  assignments: Map<string, CoachAssignment>,
+  today: string,
+): string | null {
+  if (assignments.size === 0) return null;
+
+  const dates = Array.from(assignments.keys()).sort();
+  const trainerName = assignments.get(dates[0])!.trainerName;
+
+  const lines: string[] = [
+    "THEIR HUMAN TRAINER HAS SET WORK:",
+    `• ${trainerName} is this user's trainer, and they chose to connect their training log to them. ${trainerName} can see what they log and sets their sessions.`,
+    "",
+  ];
+
+  for (const date of dates) {
+    const assignment = assignments.get(date)!;
+    lines.push(
+      `${relativeDayLabel(date, today).toUpperCase()} (${date}) — "${assignment.title}"`,
+      `• ${activityLabel(assignment.activity)}, about ${assignment.estimatedMinutes} minutes, ${intensityLabel(assignment.intensity).toLowerCase()} effort.`,
+    );
+    for (const exercise of assignment.exercises) {
+      lines.push(
+        `• ${exercise.name} — ${exercise.prescription}${
+          exercise.note ? ` (${exercise.note})` : ""
+        }`,
+      );
+    }
+    if (assignment.note) {
+      lines.push(`• ${trainerName} said: "${assignment.note}"`);
+    }
+    lines.push("");
+  }
+
+  lines.push(
+    "HOW TO TREAT THIS — READ CAREFULLY:",
+    `• On a day listed above, ${trainerName}'s session IS the session. Your job is to help them do it well, not to design an alternative.`,
+    "• DO NOT emit a plan block for any date listed above. The app already shows them a tappable card for it; a second card would mean two prescriptions for one day and the trainer would see their session as not done.",
+    "• You may and should: explain the movements, give form cues, suggest a warm-up, say how to fit it around their week, and answer questions about it.",
+    `• If they do not have the equipment a movement needs, name a substitution AND tell them to mention it to ${trainerName}, so next week's session fits what they actually have.`,
+    `• If they want to move the session to a different day, help them plan that and tell them to let ${trainerName} know. Do not quietly reprogram the week.`,
+    `• Do not criticise ${trainerName}'s programming on grounds of preference or style. If you would have done it differently, that is not a reason to say so.`,
+    "• SAFETY IS THE EXCEPTION, AND IT IS ABSOLUTE. If a prescribed movement is contraindicated for this person — an injury they have told you about, a load far beyond anything in their log, a movement unsafe at their age or condition — say so plainly, give the safer version, and tell them to speak to their trainer before doing it. Every safety rule in this prompt applies here without modification.",
+    "• On a day NOT listed above, you program as normal, including a plan block.",
+  );
+
+  return lines.join("\n");
+}
+
 export function buildUserContext(
   profile: UserProfile | null,
   workouts: WorkoutEntry[],
   timeZone: string,
+  assignments: Map<string, CoachAssignment>,
 ): string {
   const today = todayInZone(timeZone);
   const weekday = weekdayInZone(timeZone);
@@ -572,10 +656,38 @@ export function buildUserContext(
     ].join("\n"),
   );
 
+  // Only present for the small number of users a human trainer is
+  // actually coaching, which is why the rules sit here rather than in
+  // the cached static block: nobody else pays for the tokens.
+  const assignmentContext = buildAssignmentContext(assignments, today);
+  if (assignmentContext) sections.push(assignmentContext);
+
   // Coaching voice, goal parameters and age calibration are per-user,
   // so they live here rather than in the cached half.
   sections.push(coachingVoiceRules(profile?.coachingStyle));
   sections.push(goalProgrammingRules(profileGoals(profile)));
+
+  /*
+   * WHAT THEY SAID IN ONBOARDING, AS INSTRUCTIONS.
+   *
+   * Four answers given before this person paid anything: the obstacle
+   * they expect, what twelve weeks looks like to them, what ended
+   * their last attempt, and how they want to be spoken to. The last
+   * one already reached the coach through `coachingVoiceRules`; the
+   * other three did not reach it at all until now.
+   *
+   * That was the real defect behind "the onboarding isn't engaging".
+   * A question whose answer never resurfaces is a form wearing a
+   * conversation's clothes, and the person finds out on day two when
+   * the coach prescribes a 50-minute gym session to somebody who
+   * said their problem was having no time and no gym.
+   *
+   * Empty for every account created before 27 October 2026, which is
+   * why it is a separate section rather than woven into the profile
+   * block — absent has to read as absent, not as a default.
+   */
+  const onboardingRules = onboardingCoachingRules(profile);
+  if (onboardingRules) sections.push(onboardingRules);
 
   const ageRules = ageAndSafetyRules(profile?.age);
   if (ageRules) sections.push(ageRules);

@@ -16,6 +16,8 @@ import {
   loadWorkoutsForUid,
   todayInZone,
 } from "@/lib/coach-context";
+import { loadAssignments } from "@/lib/coach-link-admin";
+import { shiftISO } from "@/lib/data-grants";
 import { builderRequestText, parseBuilderRequest } from "@/lib/plan-builder";
 
 /**
@@ -36,8 +38,12 @@ import { builderRequestText, parseBuilderRequest } from "@/lib/plan-builder";
 
 const anthropic = new Anthropic();
 
-/** Kept in step with /api/chat so the cached static prefix is shared. */
-const MODEL = "claude-sonnet-4-6";
+/**
+ * Same model as /api/chat, and switched by the same env var, so the
+ * cached static prefix is shared and an eval-gated model change moves
+ * both surfaces together.
+ */
+const MODEL = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-6";
 
 /**
  * Appended to the user's request. It does not loosen the plan-block
@@ -130,10 +136,20 @@ export async function POST(request: Request) {
   // ── Context ───────────────────────────────────────────────────────
   let profile;
   let workouts;
+  let assignments;
   try {
-    [profile, workouts] = await Promise.all([
+    // A trainer's work is loaded exactly as chat loads it (today and
+    // the next two days), plus the requested date. If a human trainer
+    // has set that day, the shared rules tell the coach not to emit a
+    // competing plan block — the sheet then shows its explanation.
+    const today = todayInZone(timeZone);
+    const dates = Array.from(
+      new Set([today, shiftISO(today, 1), shiftISO(today, 2), builder.date]),
+    );
+    [profile, workouts, assignments] = await Promise.all([
       loadProfileForUid(uid),
       loadWorkoutsForUid(uid),
+      loadAssignments(uid, dates),
     ]);
   } catch (error) {
     console.error("[/api/workout-plan] Failed to load user context:", error);
@@ -158,7 +174,7 @@ export async function POST(request: Request) {
         },
         {
           type: "text" as const,
-          text: buildUserContext(profile, workouts, timeZone),
+          text: buildUserContext(profile, workouts, timeZone, assignments),
         },
       ],
       messages: [

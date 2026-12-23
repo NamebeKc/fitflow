@@ -21,6 +21,7 @@ rules_version = '2';
 //   screenings/{id}                  screenings.ts     read (published only)
 //   users/{uid}/messages             chat.ts           read + write
 //   users/{uid}/plans                plans.ts          read + write
+//   users/{uid}/assignments          assignments.ts    read only
 //   users/{uid}/billing/subscription subscription.ts   read only
 //   users/{uid}/usage/{yyyy-mm}      ops/usage.ts      server only
 //
@@ -80,6 +81,22 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
+      // Work a human trainer has set, written by /api/coach/assign
+      // through the Admin SDK after it re-checks the consent record.
+      //
+      // READ-ONLY TO THE OWNER, and that asymmetry is the point. An
+      // assignment is a statement about what somebody ELSE
+      // prescribed: a client who could write their own could show
+      // their trainer a session the trainer never set, which turns
+      // the trainer's dashboard into fiction. What the client
+      // controls is their log — self-reported, and described to the
+      // trainer as self-reported — and whether the coaching
+      // connection exists at all.
+      match /assignments/{date} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       // Written by the server only. A client that can write its own
       // billing document can grant itself a subscription; it needs to
       // read it to render trial state, and nothing more.
@@ -119,7 +136,79 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Bounties waiting out the qualifying period. Same reasoning as
+    // referralEvents: these decide who gets paid, and a field a user
+    // can write is a field a user can forge.
+    match /referralPending/{pendingId} {
+      allow read, write: if false;
+    }
+
+    // The 10% a trainer earns on each renewal while they are still
+    // coaching that client. Same reasoning as referralEvents: these
+    // decide who gets paid, and a field a user can write is a field a
+    // user can forge.
+    match /referralRenewals/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ── Consent to be seen ────────────────────────────────────────
+    //
+    // Who may see whose training. One collection for a trainer, a gym
+    // and a health plan, because it is one decision — see
+    // `lib/data-grants.ts` for the scope table that decides what each
+    // kind is told.
+    //
+    // SERVER-ONLY IN BOTH DIRECTIONS, which is stricter than it first
+    // looks: the member cannot write their own grant either.
+    //
+    // WHY NOT LET THE OWNER WRITE THEIR OWN. The document is keyed
+    // `{kind}__{counterpartyId}__{uid}`, so a client-writable path
+    // would let anyone create a granted record naming any
+    // counterparty — attaching themselves to a trainer who never
+    // referred them and, because the renewal share reads this record,
+    // directing 10% of their own subscription at a stranger. It would
+    // also let someone forge an `hmo` grant and claim a reward.
+    // /api/grants checks the claim first. There is no browser path.
+    //
+    // AND THERE IS NO EMPLOYER KIND. Not because this file forbids it
+    // but because `GRANT_SCOPES` has no entry for one, so the route
+    // rejects it at the door. The reasoning is in `WHY_NOT_EMPLOYERS`.
+    match /dataGrants/{grantId} {
+      allow read, write: if false;
+    }
+
+    // Gyms and health plans. A counterparty's own record — never
+    // readable by a browser, including its own staff's: the dashboard
+    // goes through an API route that checks `authUids` server-side.
+    match /organisations/{orgId} {
+      allow read, write: if false;
+    }
+
+    // Who an organisation has enrolled, which is what gives it
+    // standing to ask for a grant at all. Written by `org-add.mjs`
+    // from a member list the organisation supplies.
+    //
+    // A member must not be able to write this: an enrolment is the
+    // precondition for being ASKED, so a forgeable one would let
+    // anybody conjure a consent prompt for any organisation — and
+    // most people tap yes on anything that looks official.
+    match /orgEnrolments/{enrolmentId} {
+      allow read, write: if false;
+    }
+
     match /payouts/{payoutId} {
+      allow read, write: if false;
+    }
+
+    // Enquiries from health plans, written by /api/hmo/enquiry.
+    //
+    // The one collection on this site a person with no account can
+    // cause a write to, which is why it is named here rather than
+    // left to the catch-all. It holds a named individual at a named
+    // employer who has not consented to anything beyond being
+    // replied to — so a browser can neither read it back nor amend
+    // it, and nothing in the app ever renders it.
+    match /hmoEnquiries/{enquiryId} {
       allow read, write: if false;
     }
 

@@ -15,7 +15,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { track } from "@/lib/analytics";
-import { renderShareCard, shareCard } from "@/lib/share-card";
+import { cn } from "@/lib/utils";
+import {
+  DEFAULT_SHARE_FORMAT,
+  renderShareCard,
+  SHARE_FORMATS,
+  shareCard,
+  type ShareFormat,
+} from "@/lib/share-card";
 import {
   decodeSharePhoto,
   sharePhotoMessage,
@@ -68,6 +75,11 @@ export function ShareWorkoutDialog({
   open,
   onOpenChange,
 }: ShareWorkoutDialogProps) {
+  // Deliberately NOT reset when the dialog closes. Someone who posts to
+  // Status once will post to Status every time, and re-picking the
+  // format on every share is the kind of friction that stops people
+  // sharing at all.
+  const [format, setFormat] = useState<ShareFormat>(DEFAULT_SHARE_FORMAT);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [photo, setPhoto] = useState<SharePhoto | null>(null);
@@ -103,7 +115,7 @@ export function ShareWorkoutDialog({
     let cancelled = false;
     setRendering(true);
 
-    renderShareCard({ workout, streakWeeks, name, photo })
+    renderShareCard({ workout, streakWeeks, name, photo, format })
       .then((rendered) => {
         if (cancelled || !rendered) return;
         setBlob(rendered);
@@ -119,7 +131,7 @@ export function ShareWorkoutDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, workout, streakWeeks, name, photo, setPreview]);
+  }, [open, workout, streakWeeks, name, photo, format, setPreview]);
 
   // Closing the dialog is what guarantees the photo is gone. Anything
   // that leaves this component mounted with a stale bitmap is a leak.
@@ -177,9 +189,10 @@ export function ShareWorkoutDialog({
     if (!blob || !workout || busy) return;
     setBusy(true);
     try {
-      const outcome = await shareCard(blob, workout);
+      const outcome = await shareCard(blob, workout, format);
       track("workout_shared", {
         outcome,
+        format,
         activity: workout.activity,
         duration_min: workout.durationMin,
         has_photo: photo !== null,
@@ -188,7 +201,10 @@ export function ShareWorkoutDialog({
     } finally {
       setBusy(false);
     }
-  }, [blob, workout, busy, photo, onOpenChange]);
+  }, [blob, workout, busy, photo, format, onOpenChange]);
+
+  const active =
+    SHARE_FORMATS.find((option) => option.id === format) ?? SHARE_FORMATS[0];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -198,12 +214,76 @@ export function ShareWorkoutDialog({
             Share your session
           </DialogTitle>
           <DialogDescription className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
-            1080 × 1080 · ready to post
+            {active.width} × {active.height} · {active.hint}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6">
-          <div className="relative aspect-square w-full overflow-hidden rounded-md border border-rule bg-paper">
+        {/*
+          ── FORMAT, NOT DESTINATION ──────────────────────────────────
+          These two buttons change the canvas, not where the image
+          goes. Nothing on the web can hand an image to a named app:
+          `wa.me` and `whatsapp://send` carry text only, Instagram has
+          no web post endpoint, and `navigator.share({ files })` opens
+          the OS sheet — which IS the destination picker. A button
+          labelled "WhatsApp" would either reopen that same sheet or
+          silently drop the image, so the choice offered here is the
+          one that is actually ours to make: the shape of the card.
+        */}
+        <fieldset className="px-6 pb-4">
+          <legend className="sr-only">Card format</legend>
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-rule bg-paper-sunken p-1">
+            {SHARE_FORMATS.map((option) => {
+              const selected = option.id === format;
+              return (
+                <label
+                  key={option.id}
+                  className="cursor-pointer text-center"
+                >
+                  {/*
+                    A native radio, visually hidden. Gives keyboard
+                    arrow-key traversal and "1 of 2" to a screen reader
+                    for free, which a div with aria-pressed does not.
+                  */}
+                  <input
+                    type="radio"
+                    name="share-format"
+                    value={option.id}
+                    checked={selected}
+                    onChange={() => setFormat(option.id)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    className={cn(
+                      "block rounded-full px-4 py-2 text-xs font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-moss peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-paper-raised",
+                      selected
+                        ? "bg-lime text-on-lime"
+                        : "text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    {option.label}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="flex justify-center px-6">
+          {/*
+            The container matches the card's own aspect, so the preview
+            is the render and not a crop of it. The story format is
+            height-capped rather than width-filled: a 9:16 card across
+            the full width of a max-w-md dialog is ~800px tall and the
+            share button leaves the viewport.
+          */}
+          <div
+            className={cn(
+              "relative overflow-hidden rounded-md border border-rule bg-paper",
+              format === "story"
+                ? "aspect-[9/16] h-[360px]"
+                : "aspect-square w-full",
+            )}
+          >
             {previewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img

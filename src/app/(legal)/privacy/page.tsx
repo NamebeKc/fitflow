@@ -2,23 +2,27 @@
 import type { Metadata } from "next";
 
 import { LegalPage, List, Section } from "@/components/legal/LegalPage";
+import { LOGGING_HONESTY_REASONS } from "@/lib/data-grants";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — AdimFit",
   description:
-    "What AdimFit collects, why, and who can see it. Your training log is visible to you alone: no employer, gym or trainer can see what you logged.",
+    "What AdimFit collects, why, and who can see it. Your training log is visible to you alone unless you connect a trainer, gym or health plan to it yourself. Your employer never sees it.",
 };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="September 2026">
+    <LegalPage title="Privacy Policy" updated="November 2026">
       <Section heading="The short version">
         <p>
           AdimFit stores what you tell it about your training so your coach
           can give advice built on your own history. Your training log is
-          visible to you alone — no employer, gym or trainer can see what
-          you logged. We do not sell your data, we do not show
-          advertising, and you can delete everything at any time.
+          visible to you alone, unless you yourself connect a trainer, gym
+          or health plan to it — which you are asked about once, by name,
+          with the exact list of what they would see, and can undo in one
+          tap. Your employer never sees it, with or without your
+          agreement. We do not sell your data, we do not show advertising,
+          and you can delete everything at any time.
         </p>
         <p>
           This page explains the detail. It applies to AdimFit, operated by{" "}
@@ -33,32 +37,91 @@ export default function PrivacyPage() {
 
       <Section heading="Who can see your training log">
         <p>
-          You, and nobody else. Your workout log, your coach
-          conversations and your training profile are visible to your own
-          account only. This is stated here plainly rather than left to be
-          inferred, because it is the promise the rest of this page exists
-          to support — and because it is the one claim we make elsewhere
-          that you should be able to hold us to in writing.
+          You, and nobody else — unless you decide otherwise about one
+          specific trainer, gym or health plan. Your workout log, your
+          coach conversations and your training profile are visible to
+          your own account only. The single exception is a connection you
+          open yourself, to one named organisation or person who already
+          has a relationship with you, after being shown the exact list
+          of what they would see. This is stated here plainly rather than
+          left to be inferred, because it is the promise the rest of this
+          page exists to support.
         </p>
         <List
           items={[
             <>
               <strong className="font-medium text-ink">
-                No employer, gym or trainer can see what you logged.
+                Your employer can never see what you logged.
               </strong>{" "}
-              There is no mechanism in AdimFit for granting anyone a view
-              of another person&apos;s sessions. No coach dashboard, no gym
-              portal, no employer report that names an individual. The
-              feature does not exist to be switched on.
+              Not with your agreement and not without it, and this one is
+              not an exception you can waive. Consent given to an employer
+              is not treated as freely given — the power imbalance in an
+              employment relationship is why — so there is no version of
+              this where you can opt in, and we do not offer one. Where an
+              employer pays for accounts it receives aggregate figures
+              only: enrolment, the share active each month, totals and
+              averages, and department rollups suppressed below ten people
+              so an individual cannot be worked out by subtraction. The
+              indirect route is closed too: if you connect a health plan
+              your employer arranged, what you share reaches the health
+              plan and not your employer, and that is a term of our
+              contract with them.
             </>,
             <>
               <strong className="font-medium text-ink">
-                Referral partners see counts, not people.
+                A trainer, gym or health plan can see your training — only
+                if you connect them yourself.
+              </strong>{" "}
+              This is the only exception on this page, and it works the
+              same way in all three cases. If one of them already has a
+              relationship with you — a trainer whose link you joined
+              through, a gym or a health plan that has you on its member
+              list — you are asked once whether to connect. The question
+              lists exactly what they would see and what they would not,
+              before you answer. Saying no is final and we do not ask
+              again. You can end a connection at any time from your
+              profile and it takes effect immediately.
+            </>,
+            <>
+              <strong className="font-medium text-ink">
+                Each of them sees a different, narrow slice — never all of
+                it.
+              </strong>{" "}
+              A <em>trainer</em> sees the name you choose, which days you
+              logged, what you logged including sets and reps, and your
+              goal, training location and equipment — they cannot set your
+              sessions without it. A <em>gym</em> sees only the name you
+              choose, which days you trained and how many minutes a week
+              that adds up to; not your sets, not your goal. A{" "}
+              <em>health plan</em> sees your training days, your weekly
+              minutes, whether each month met a 150-minutes-a-week mark,
+              and the enrollee number you enter so they can match you to
+              your own record; not what you actually did. None of them ever
+              sees your email address, your weight, your height, your body
+              measurements, your blood pressure, or anything you say to
+              your AI coach — there is no setting that shares those.
+            </>,
+            <>
+              <strong className="font-medium text-ink">
+                What you log is what they see, and we do not verify it.
+              </strong>{" "}
+              AdimFit reads no watch, no step counter and no health app, so
+              everything a connected trainer, gym or health plan sees is
+              what you typed. We describe it to them that way. Where a
+              health plan counts your activity towards a reward, it is
+              counting self-reported activity and we tell them so in the
+              data itself.
+            </>,
+            <>
+              <strong className="font-medium text-ink">
+                Referral partners who are not coaching you see counts, not
+                people.
               </strong>{" "}
               A trainer or creator who refers members sees how many people
               followed their link, how many created an account, how many
-              subscribed, and what they have earned. They do not see who
-              those people are, and they never see a training log — no
+              subscribed, and what they have earned. Unless you have
+              connected to them as described above, they do not see who
+              those people are and they never see a training log — no
               name, no email address, no session.
             </>,
             <>
@@ -73,9 +136,9 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          Three ordinary limits apply, and they are the same ones that
-          apply to any service that stores anything. The providers listed
-          under{" "}
+          Three ordinary limits apply on top of that, and they are the same
+          ones that apply to any service that stores anything. The
+          providers listed under{" "}
           <strong className="font-medium text-ink">
             Who else processes it
           </strong>{" "}
@@ -84,8 +147,26 @@ export default function PrivacyPage() {
           service requires it — investigating a fault you report, for
           example — and we keep that access to what the task needs. And we
           would comply with a valid legal demand, as we are obliged to.
-          None of the three is a route by which an employer, a gym or a
-          trainer sees your sessions.
+          None of the three is a route by which an employer or a gym sees
+          your sessions.
+        </p>
+      </Section>
+
+      <Section heading="Why we ask you to log honestly">
+        <p>
+          Nothing here is enforced and nothing is checked — we have no
+          way to check it, which is exactly why it is worth explaining
+          rather than demanding.
+        </p>
+        <List
+          items={LOGGING_HONESTY_REASONS.map((reason) => (
+            <span key={reason}>{reason}</span>
+          ))}
+        />
+        <p>
+          There is no penalty for a gap, a short session or a week off.
+          The product is built on the assumption that real weeks are
+          interrupted, and the log is more useful to you when it says so.
         </p>
       </Section>
 
@@ -187,12 +268,49 @@ export default function PrivacyPage() {
               tied to a random account identifier. We do not send your
               name, email, message content, or workout notes to PostHog.
             </>,
+            <>
+              <strong className="font-medium text-ink">TikTok</strong> —
+              advertising measurement. We run ads on TikTok, and the
+              TikTok pixel on this site tells TikTok which of its ads led
+              to a visit, a signup, or a subscription. It sets its own
+              cookies and receives the pages you open, your IP address and
+              your browser. It is the only advertising network on this
+              site, and it is told four things and no more: a page was
+              viewed, a price page was reached, a checkout was started, a
+              payment completed — with the plan and its price attached to
+              the last two. We never send TikTok your name, email, phone
+              number, or anything about your body, your training, your
+              measurements or your conversations with the coach. Blocking
+              it changes nothing about how AdimFit works for you.
+            </>,
           ]}
         />
         <p>
           These providers may store and process data outside your country,
           including in the United States and Europe. We do not sell your
-          data or share it with advertisers or data brokers.
+          data and we do not share it with data brokers. The single
+          exception to &ldquo;no advertisers&rdquo; is the TikTok
+          measurement described above, which exists so we can tell which
+          ads are worth paying for; it is limited to the four events named
+          there. Nothing about your health, your body or your training is
+          sent to an advertiser, and no amount of advertising spend will
+          change that.
+        </p>
+        <p>
+          A trainer, gym or health plan you have connected to is{" "}
+          <strong className="font-medium text-ink">
+            not one of these providers
+          </strong>
+          . Each is a separate recipient of a narrow slice of your data,
+          acting on their own account rather than on our instructions, and
+          nothing reaches any of them until you have said yes to the
+          question described under{" "}
+          <strong className="font-medium text-ink">
+            Who can see your training log
+          </strong>
+          . Once it does, they are responsible for it under their own
+          privacy terms and we are not responsible for what they do with
+          it. If that concerns you, do not connect, or disconnect.
         </p>
       </Section>
 

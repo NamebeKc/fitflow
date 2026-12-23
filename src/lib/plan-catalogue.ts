@@ -143,13 +143,35 @@ const BASE_PLANS: Record<PlanId, Omit<PlanDetails, "saving" | "perWeek">> = {
   },
 
   /* ── International ────────────────────────────────────────────── */
+  /*
+   * RETIRED OCTOBER 2026 AT $2.49, AND BACK ON 27 OCTOBER AT $3.99.
+   * The history is kept because the retirement reasoning is still
+   * quoted in `PAYWALL_PLANS` and a reader finding only the current
+   * price would have no way to tell that this plan was ever gone.
+   *
+   * It was dropped because $2.49 was below the floor where the
+   * economics worked, and because it was the one plan where the 30%
+   * partner share floored to $0.00 — a trainer referring a weekly
+   * subscriber accrued nothing at all. That rounding bug is fixed;
+   * `shareOf` now rounds to the currency's own unit, so $3.99 pays
+   * $1.19.
+   *
+   * It returned because the paid first week replaced the free trial,
+   * which made the weekly plan the entry offer rather than a
+   * curiosity. See `PAYWALL_PLANS` for why the price moved up rather
+   * than back.
+   *
+   * NOT DELETED EVEN WHEN RETIRED, because anyone who bought it has
+   * `weekly_usd` written into their billing document and the renewal
+   * webhook rejects a plan that is not in PLANS.
+   */
   weekly_usd: {
     id: "weekly_usd",
     label: "Weekly",
     currency: "USD",
-    amount: 2.49,
+    amount: 3.99,
     interval: "weekly",
-    display: "$2.49",
+    display: "$3.99",
     cadence: "Billed every week",
   },
   monthly_usd: {
@@ -237,7 +259,7 @@ const STANDARD_PRICING: Partial<
   monthly_ngn: { amount: 15900, display: "₦15,900" },
   annual_ngn_2026: { amount: 99900, display: "₦99,900" },
   lifetime_ngn: { amount: 299000, display: "₦299,000" },
-  weekly_usd: { amount: 4.99, display: "$4.99" },
+  weekly_usd: { amount: 7.99, display: "$7.99" },
   monthly_usd: { amount: 15.99, display: "$15.99" },
   annual_usd_2026: { amount: 99.99, display: "$99.99" },
   lifetime_usd: { amount: 299, display: "$299" },
@@ -343,21 +365,66 @@ assertFoundingDiscount();
  * every call site — a retired plan should be impossible to select,
  * not merely unlikely.
  *
- * The weekly plan stays on this list even though almost nobody should
- * pick it. It is the price every saving badge is measured against, and
- * a discount measured against something a customer cannot actually buy
- * is a fabricated anchor. Weekly has to remain purchasable for "Save
- * 61%" to stay a true statement about two real prices.
+ * THE OLD COMMENT HERE WAS WRONG, and it nearly stopped a correct
+ * change. It said the weekly plan "is the price every saving badge is
+ * measured against", so weekly had to stay purchasable or "Save 61%"
+ * became a fabricated anchor. It is not: every badge is computed in
+ * `PLANS` against `STANDARD_PRICING` — the price each plan reverts to
+ * once the founding cohort fills — and `assertFoundingDiscount()`
+ * enforces that at module load. Weekly is not the anchor for
+ * anything. The reasoning was presumably true of an earlier version
+ * and survived the change that falsified it.
+ *
+ * So dropping `weekly_usd` cost no price claim — and it is back, at
+ * $3.99 rather than the $2.49 it was retired at.
+ *
+ * ── WHY WEEKLY USD RETURNED, AND WHY AT A HIGHER PRICE ──────────────
+ * It was retired for two reasons. The first was a bug: 30% of $2.49
+ * floored to $0.00, so a weekly USD conversion accrued nothing for
+ * the referring trainer. That is fixed — `shareOf` now rounds to the
+ * currency's own unit. The second was that nothing led on weekly, so
+ * it earned no shelf space.
+ *
+ * Both changed when the trial was replaced by a paid first week. The
+ * entry offer IS the weekly plan now, in both currencies, and a
+ * dollar visitor with no weekly option would have been asked for
+ * $7.99 up front where a naira visitor is asked for ₦2,500 — a
+ * materially harder first ask, in the market where the product is
+ * least proven.
+ *
+ * $3.99 rather than the old $2.49 because the weekly plan is no
+ * longer a curiosity at the bottom of a price list; it is the one
+ * most first payments will go through, and $2.49/week is $10.79/month
+ * against a $7.99 monthly plan — a weekly price BELOW the monthly
+ * one per week, which would have made monthly pointless.
+ *
+ * A note on what weekly costs the customer, stated because the
+ * paywall must state it too: $3.99/week is about $17.28 a month, more
+ * than double the monthly plan. Weekly buys flexibility, not value,
+ * and the copy says so rather than letting someone discover it in
+ * month two.
  */
 export const PAYWALL_PLANS: Record<"NGN" | "USD", PlanId[]> = {
   NGN: ["weekly_ngn", "monthly_ngn", "annual_ngn_2026", "lifetime_ngn"],
   USD: ["weekly_usd", "monthly_usd", "annual_usd_2026", "lifetime_usd"],
 };
 
-/** The plan pre-selected when the paywall opens. */
+/**
+ * The plan pre-selected when the paywall opens.
+ *
+ * WEEKLY, SINCE THE FREE TRIAL WENT. It used to be annual, which is
+ * the right anchor when the customer has already had seven free days
+ * and is deciding whether to stay. It is the wrong one when this is
+ * the first money they have ever given us and they have trained with
+ * the coach exactly zero times: the question at that moment is "is
+ * this worth a week", not "is this worth a year".
+ *
+ * Annual is still on the list, still carries the larger saving badge,
+ * and is still what the partner share is tuned to push.
+ */
 export const DEFAULT_PLAN: Record<"NGN" | "USD", PlanId> = {
-  NGN: "annual_ngn_2026",
-  USD: "annual_usd_2026",
+  NGN: "weekly_ngn",
+  USD: "weekly_usd",
 };
 
 /**
@@ -371,8 +438,69 @@ export const DEFAULT_PLAN: Record<"NGN" | "USD", PlanId> = {
  * ─────────────────────────────────────────────────────────────────────
  */
 
-/** Length of the card-free free trial, in days. */
+/**
+ * ── LEGACY: THE LENGTH OF A TRIAL THAT NO LONGER EXISTS ─────────────
+ * Seven days, card-free, offered until 27 October 2026 and then
+ * replaced by a paid first week. Kept because accounts created before
+ * that date hold live `trialing` records and `trialDaysLeft` still
+ * counts them down.
+ *
+ * DO NOT PUT THIS NUMBER ON A PUBLIC PAGE. Twelve surfaces used to
+ * quote it — the landing page, the pricing page, pricing.md, llms.txt,
+ * the FAQ, the article footer, the conversion card, a guide, the
+ * partner page and the terms — and every one of them became a promise
+ * nobody was keeping the moment the trial went. Use `entryOffer()`
+ * instead, which describes what is actually on sale.
+ */
 export const TRIAL_DAYS = 7;
+
+/**
+ * ── WHAT A NEW CUSTOMER IS ACTUALLY OFFERED ─────────────────────────
+ * One function, because the offer was previously written out by hand
+ * on a dozen pages and changing it meant finding all of them. It did
+ * not get found: the free trial was removed in code and twelve
+ * surfaces went on advertising it.
+ *
+ * Derived from the weekly plan rather than typed, so a price change
+ * moves every page that quotes it — the same rule the saving badges
+ * already follow.
+ *
+ * ── IT SAYS WHAT WEEKLY COSTS, ON PURPOSE ───────────────────────────
+ * `perMonthNote` exists because $3.99 a week is about $17.28 a month
+ * against a $7.99 monthly plan. Weekly buys flexibility, not value.
+ * A customer who works that out in month two having never been told
+ * has a legitimate grievance; one who was told it on the pricing page
+ * has a choice. The honest version is also the one that sells the
+ * monthly plan.
+ */
+export function entryOffer(currency: "NGN" | "USD"): {
+  /** "₦2,500" — the first payment, and the whole commitment. */
+  firstWeek: string;
+  /** "₦2,500 for your first week · cancel anytime" */
+  line: string;
+  /** The longer version, with the guarantee. */
+  sentence: string;
+  /** What weekly works out to monthly, said plainly. */
+  perMonthNote: string;
+  /** The cheaper alternative, for the comparison that follows. */
+  monthly: string;
+} {
+  const weekly = currency === "NGN" ? PLANS.weekly_ngn : PLANS.weekly_usd;
+  const monthly = currency === "NGN" ? PLANS.monthly_ngn : PLANS.monthly_usd;
+
+  const monthlyEquivalent = formatMoney(
+    currency,
+    weekly.amount * WEEKS_PER_PERIOD.monthly,
+  );
+
+  return {
+    firstWeek: weekly.display,
+    line: `${weekly.display} for your first week · cancel anytime`,
+    sentence: `${weekly.display} for your first week, cancel anytime, and refundable for ${GUARANTEE_DAYS} days if it is not for you.`,
+    perMonthNote: `Paying weekly works out to about ${monthlyEquivalent} a month — ${monthly.display} on the monthly plan covers the same four weeks.`,
+    monthly: monthly.display,
+  };
+}
 
 /** Days from any charge within which a refund is given on request. */
 export const GUARANTEE_DAYS = 7;

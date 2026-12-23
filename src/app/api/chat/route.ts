@@ -14,7 +14,10 @@ import {
   isValidTimeZone,
   loadProfileForUid,
   loadWorkoutsForUid,
+  todayInZone,
 } from "@/lib/coach-context";
+import { loadAssignments } from "@/lib/coach-link-admin";
+import { shiftISO } from "@/lib/data-grants";
 import type { UserProfile } from "@/lib/profile";
 import type { WorkoutEntry } from "@/lib/workouts";
 
@@ -53,7 +56,25 @@ interface ChatRequestBody {
  * carries the published rates for this model and for the cheaper
  * Sonnet that could replace it.
  */
-const MODEL = "claude-sonnet-4-6";
+/**
+ * ── THE MODEL, AND THE SAVING NOT YET TAKEN ─────────────────────────
+ * Sonnet 5.5 is $2.00/$10.00 per MTok against 4.6's $3.00/$15.00, and
+ * $0.10 against $0.30 on cache reads — roughly a third off input and
+ * output, two thirds off cached context.
+ *
+ * That is not a small lever here. AI cost is most of COGS, COGS is
+ * what decides whether the referral programme pays for itself, and
+ * `claude/adimfit-referral-economics.md` works the whole thing
+ * through: at ₦3,500/user/month the annual share can only bear about
+ * 8%, at ₦2,000 it bears 26%.
+ *
+ * SO WHY IS THE DEFAULT STILL 4.6. Because swapping the model that
+ * answers a coaching question is a quality change, not a billing
+ * change, and it ships behind an eval pass — the ai-evals skill is in
+ * the project for exactly this. The env var makes the switch, and the
+ * revert, a one-line config change with no deploy.
+ */
+const MODEL = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-6";
 
 export async function POST(request: Request) {
   // ── Verify the caller is a signed-in AdimFit user ─────────────────
@@ -176,6 +197,25 @@ export async function POST(request: Request) {
     ? (body.timeZone as string)
     : "UTC";
 
+  /*
+   * ── WORK A HUMAN TRAINER HAS SET ─────────────────────────────────
+   * Three days, in the user's own zone: today and the next two. Not
+   * the whole week, because the coach only needs to know what it must
+   * not contradict and what it should help them get to.
+   *
+   * `loadAssignments` swallows its own failures and returns an empty
+   * map, which is the right degradation: a coach that has lost sight
+   * of the trainer's plan still answers, it just answers as though
+   * there were none. Failing the request instead would break chat for
+   * a feature almost no user has.
+   */
+  const todayForUser = todayInZone(timeZone);
+  const assignments = await loadAssignments(uid, [
+    todayForUser,
+    shiftISO(todayForUser, 1),
+    shiftISO(todayForUser, 2),
+  ]);
+
   // ── Stream Claude's reply ─────────────────────────────────────────
   const encoder = new TextEncoder();
 
@@ -240,7 +280,12 @@ export async function POST(request: Request) {
             },
             {
               type: "text" as const,
-              text: buildUserContext(profile, workouts, timeZone),
+              text: buildUserContext(
+                profile,
+                workouts,
+                timeZone,
+                assignments,
+              ),
             },
           ],
           messages: conversation,

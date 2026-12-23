@@ -94,10 +94,39 @@ export async function POST(request: Request) {
 
       if (claimed) {
         const partner = await tx.get(db.doc(`partners/${claimed}`));
-        if (partner.exists && partner.get("status") === "active") {
+        /*
+         * ── A PARTNER IS NEVER THEIR OWN REFERRAL ─────────────────
+         * `authUid === uid` means this account owns the link it just
+         * arrived through, and the claim is dropped — stored as
+         * organic, with the campaign fields kept for the funnel.
+         *
+         * WHY THIS MATTERS MORE THAN IT LOOKS. Self-referral was
+         * dismissed as unprofitable when self-serve signup shipped:
+         * the bounty is smaller than the subscription that triggers
+         * it, so a fraudster pays ₦7,900 to earn ₦2,370. That
+         * reasoning was about the FIRST payment and it no longer
+         * covers the whole ledger.
+         *
+         * A trainer who is also a subscriber — the common case, since
+         * trainers use the app — could click their own link, be
+         * attributed to themselves, grant their own coaching
+         * connection (`hasClaim` reads exactly this field), and then
+         * collect the 10% renewal share on their own subscription
+         * every month, for ever, for no work. Small money and
+         * entirely self-dealing, and the kind of row that is
+         * indistinguishable from a real one once it is in the ledger.
+         *
+         * Blocked here, at the source, because every downstream
+         * payment path reads this document. `hasClaim` blocks it a
+         * second time for a record written before this guard existed.
+         */
+        const ownsThisLink = partner.get("authUid") === uid;
+        if (partner.exists && partner.get("status") === "active" && !ownsThisLink) {
           referralCode = claimed;
           windowDays =
             partner.get("terms.attributionWindowDays") ?? DEFAULT_WINDOW_DAYS;
+        } else if (ownsThisLink) {
+          console.warn("[attribution/claim] Self-referral dropped:", claimed);
         }
       }
 

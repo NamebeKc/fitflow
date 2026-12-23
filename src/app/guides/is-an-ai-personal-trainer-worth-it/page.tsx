@@ -13,7 +13,7 @@ import {
   Strong,
 } from "@/components/content/ArticleLayout";
 import { guide } from "@/content/guides";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { PLANS } from "@/lib/plan-catalogue";
 import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 
 const SLUG = "is-an-ai-personal-trainer-worth-it";
@@ -225,7 +225,7 @@ export default function Page() {
         >
           AdimFit
         </Link>{" "}
-        has a {TRIAL_DAYS}-day free trial with no card, which exists mostly
+        asks for one week up front rather than a free trial, which exists mostly
         so you can run those three tests on it. If it fails the friction
         test, that is worth knowing in week one rather than month three.
         And if what you actually need is a human,{" "}

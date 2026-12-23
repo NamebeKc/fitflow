@@ -1,6 +1,8 @@
 // src/lib/analytics.ts
 import posthog from "posthog-js";
 
+import { ttqTrack, type TikTokEvent, type TikTokProperties } from "@/lib/tiktok";
+
 /**
  * ── ANALYTICS ───────────────────────────────────────────────────────
  * Event names follow `object_verb_past-tense`, snake_case, matching the
@@ -37,6 +39,26 @@ export type AnalyticsEvent =
   | "onboarding_step_completed"
   | "onboarding_skipped_setup"
   | "onboarding_completed"
+  /**
+   * The blueprint screen — the receipt that names the four answers
+   * back before anybody is asked for money.
+   *
+   * Worth its own event because it is the last free screen. Under the
+   * old free trial the drop-off that mattered happened on day seven
+   * and was invisible; with a paid first week it happens between this
+   * screen and the paywall, which makes the gap between
+   * `onboarding_blueprint_viewed` and `paywall_reached` the single
+   * most informative number in the funnel.
+   */
+  /**
+   * The recap screen that names three of their answers back, which
+   * sits between the facts and the blueprint. Separated from the
+   * blueprint event because it is the screen the whole conversation
+   * is built to earn — if people drop here, the answers did not feel
+   * worth giving and no amount of loading animation fixes that.
+   */
+  | "onboarding_climax_viewed"
+  | "onboarding_blueprint_viewed"
   // ── Coach ────────────────────────────────────────────────────────
   | "coach_first_message_sent"
   | "coach_message_sent"
@@ -96,6 +118,52 @@ export type AnalyticsEvent =
   | "subscription_cancel_abandoned"
   // ── Referral, Phase 4 (Channel A test) ───────────────────────────
   | "referral_link_clicked"
+
+  | "pricing_currency_switched"
+
+  | "partner_apply_started"
+  | "partner_apply_completed"
+  // ── Health plans ─────────────────────────────────────────────────
+  //
+  // `started` fires on the FIRST ANSWER, not on mount. Fired on
+  // mount it would count everyone who scrolled past the form, which
+  // makes completion look catastrophic and measures scroll depth
+  // rather than the thing that can be changed.
+  //
+  // No property on any of these carries a name, an address or an
+  // organisation. The qualifying answers are categories — lives
+  // band, driver, timeline — and they are the only reason to send
+  // an event at all: the useful question is which bands abandon.
+  | "hmo_enquiry_started"
+  | "hmo_enquiry_step_completed"
+  | "hmo_enquiry_completed"
+  // ── Consent grants ───────────────────────────────────────────────
+  //
+  // The funnel that matters is prompted → given, because the whole
+  // feature rests on people agreeing to be seen. A low grant rate is
+  // not a conversion problem to optimise away: it is the answer to
+  // whether this should exist at all, and `kind` on the event is what
+  // lets a trainer's rate be read separately from a health plan's —
+  // they are different questions and will have different answers.
+  //
+  // The decline is its own event rather than inferred from an
+  // absence, so that answer is legible. The revoke is too: somebody
+  // who connects and then withdraws a week later is the strongest
+  // signal available that the disclosure was wider than they expected,
+  // and it must not be invisible.
+  //
+  // NO PROPERTY ON ANY OF THESE CARRIES WHAT WAS DISCLOSED. `kind`
+  // and the counterparty id only. PostHog is a third-party processor
+  // and a consent event is not a reason to send it anything new.
+  | "grant_prompted"
+  | "grant_given"
+  | "grant_declined"
+  | "grant_revoked"
+  // A session a human trainer set, logged by the client. Distinct
+  // from `plan_logged_one_tap`, which is the AI's prescription — the
+  // comparison between the two is the evidence for whether a human
+  // in the loop actually changes logging behaviour.
+  | "assignment_logged"
   // ── Reminders ────────────────────────────────────────────────────
   | "reminder_prompt_shown"
   | "reminder_prompt_dismissed"
@@ -144,19 +212,11 @@ export function initAnalytics(): void {
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
   if (!key || !host) return;
 
-  // Session replay is OFF unless explicitly enabled. Recording screens
-  // by default sits badly beside a privacy policy promising restraint —
-  // turn it on to answer a specific question about onboarding or
-  // paywall friction, not as a standing default.
-  const replay = process.env.NEXT_PUBLIC_POSTHOG_REPLAY === "true";
-
   try {
     posthog.init(key, {
       api_host: host,
       capture_pageview: false, // manual, for App Router navigation
       capture_pageleave: true,
-      disable_session_recording: !replay,
-      autocapture: false,
       persistence: "localStorage+cookie",
       session_recording: {
         maskAllInputs: true,
@@ -169,16 +229,88 @@ export function initAnalytics(): void {
   }
 }
 
+/* ══ TikTok fan-out ═══════════════════════════════════════════════ */
+
+/**
+ * The ONLY place an analytics event becomes an advertising event.
+ *
+ * Written as a table rather than as `ttqTrack(...)` calls sprinkled
+ * next to the existing `track(...)` calls, because this repository has
+ * now shipped the same bug five times: two places that have to agree
+ * about the same contract, kept in agreement by whoever remembers.
+ * The paywall alone fires `paywall_shown` from four components; a
+ * fifth would have been added without its pixel twin within the month.
+ *
+ * An event absent from this table is not sent to TikTok. That is the
+ * default, and it is the right one — almost nothing in the union above
+ * is an ad platform's business.
+ */
+const TIKTOK_EVENT_FOR: Partial<Record<AnalyticsEvent, TikTokEvent>> = {
+  // Somebody reached a paid screen and saw the prices.
+  paywall_shown: "ViewContent",
+  // An account exists. The top of the only funnel TikTok can bid on.
+  signup_completed: "CompleteRegistration",
+  // Handed off to Flutterwave's hosted page with a plan selected.
+  checkout_started: "InitiateCheckout",
+  // `CompletePayment` is NOT here. It is fired from the billing return
+  // page, after our server has asked Flutterwave whether the money
+  // actually arrived. Firing it on `checkout_started` would report a
+  // purchase for every person who reached the card form and walked
+  // away, and TikTok would spend the budget finding more of them.
+};
+
+/**
+ * Narrows arbitrary event properties to the four fields TikTok is
+ * allowed to receive.
+ *
+ * A whitelist, not a filter on known-bad keys. Every other property on
+ * every event — trigger, method, step, goal, streak length — is
+ * dropped here and cannot reach an advertising network by someone
+ * adding a field to a `track()` call upstream.
+ */
+function tiktokPropertiesFor(
+  properties?: EventProperties,
+): TikTokProperties | undefined {
+  if (!properties) return undefined;
+
+  const plan = typeof properties.plan === "string" ? properties.plan : undefined;
+  const value =
+    typeof properties.value === "number" && Number.isFinite(properties.value)
+      ? properties.value
+      : undefined;
+  const currency =
+    properties.currency === "NGN" || properties.currency === "USD"
+      ? properties.currency
+      : undefined;
+
+  if (!plan && value === undefined && !currency) return undefined;
+
+  return {
+    ...(plan ? { content_id: plan, content_type: "product" as const } : {}),
+    ...(value !== undefined ? { value } : {}),
+    ...(currency ? { currency } : {}),
+  };
+}
+
+/* ══ Emit ═════════════════════════════════════════════════════════ */
+
 export function track(
   event: AnalyticsEvent,
   properties?: EventProperties,
 ): void {
-  if (!ready) return;
-  try {
-    posthog.capture(event, properties);
-  } catch {
-    // Never let telemetry break a user action.
+  // PostHog and TikTok are independent. The early return used to sit
+  // at the top of this function; it must not, or a missing PostHog key
+  // would silently take the ad pixel down with it.
+  if (ready) {
+    try {
+      posthog.capture(event, properties);
+    } catch {
+      // Never let telemetry break a user action.
+    }
   }
+
+  const tiktokEvent = TIKTOK_EVENT_FOR[event];
+  if (tiktokEvent) ttqTrack(tiktokEvent, tiktokPropertiesFor(properties));
 }
 
 export function trackPageView(path: string): void {

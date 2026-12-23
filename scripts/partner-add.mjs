@@ -17,6 +17,8 @@
  *   node scripts/partner-add.mjs --list
  *   node scripts/partner-add.mjs --slug adura --deactivate
  *   node scripts/partner-add.mjs --slug adura --rotate-token
+ *   node scripts/partner-add.mjs --slug adura --approve
+ *   node scripts/partner-add.mjs --pending
  * ─────────────────────────────────────────────────────────────────────
  */
 
@@ -169,6 +171,45 @@ async function upsert(options) {
     return;
   }
 
+  /*
+   * Release a self-serve partner's money.
+   *
+   * Signup is open at /trainers, so a partner document can now be
+   * created by a stranger. They are active immediately — their link
+   * counts and their bounties accrue — but `payout-run.mjs` refuses
+   * to pay while `payoutApproved` is false. This is the one place
+   * that flips it, and it is deliberately a separate command from
+   * everything else here so that approving money is never a side
+   * effect of editing a name or a rate.
+   *
+   * Nothing is lost by waiting: skipped events stay `accrued` and the
+   * next run after approval pays them.
+   */
+  if (options.approve) {
+    if (!existing.exists) {
+      console.error(`No such partner: ${slug}`);
+      process.exit(1);
+    }
+    if (existing.get("payoutApproved") !== false) {
+      console.log(`${slug} is already approved for payout. Nothing to do.`);
+      return;
+    }
+    const counters = existing.get("counters") ?? {};
+    const terms = existing.get("terms") ?? {};
+    await ref.update({
+      payoutApproved: true,
+      approvedAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+    console.log(
+      `${slug} approved for payout.\n` +
+        `  conversions: ${counters.conversions ?? 0}\n` +
+        `  accrued:     ${money(counters.accruedAmount ?? 0, terms.currency ?? "?")}\n` +
+        `The next payout run will include it.`,
+    );
+    return;
+  }
+
   if (options["rotate-token"]) {
     if (!existing.exists) {
       console.error(`No such partner: ${slug}`);
@@ -299,8 +340,47 @@ if (process.argv.length === 2 || options.help) {
   process.exit(0);
 }
 
+/**
+ * Who is waiting on approval.
+ *
+ * An approval gate with no inbox is an approval gate nobody works.
+ * Self-serve partners land here the moment they sign up, and this is
+ * the list to read before each payout run.
+ */
+async function pending() {
+  const snapshot = await db
+    .collection("partners")
+    .where("payoutApproved", "==", false)
+    .get();
+
+  if (snapshot.empty) {
+    console.log("No partners awaiting payout approval.");
+    return;
+  }
+
+  console.log(`${snapshot.size} partner(s) awaiting payout approval:\n`);
+  for (const document of snapshot.docs) {
+    const data = document.data();
+    const counters = data.counters ?? {};
+    const terms = data.terms ?? {};
+    const created = data.createdAt?.toDate?.();
+    console.log(
+      `  ${document.id.padEnd(18)} ${String(data.name ?? "").slice(0, 28).padEnd(30)}` +
+        ` signups ${String(counters.signups ?? 0).padEnd(5)}` +
+        ` conversions ${String(counters.conversions ?? 0).padEnd(4)}` +
+        ` accrued ${money(counters.accruedAmount ?? 0, terms.currency ?? "?").padEnd(14)}` +
+        ` since ${created ? created.toISOString().slice(0, 10) : "?"}`,
+    );
+  }
+  console.log(
+    `\nApprove one with:\n  node scripts/partner-add.mjs --slug <slug> --approve`,
+  );
+}
+
 if (options.list) {
   await list();
+} else if (options.pending) {
+  await pending();
 } else {
   await upsert(options);
 }

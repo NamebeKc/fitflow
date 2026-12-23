@@ -5,8 +5,12 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useCurrencyRegion } from "@/lib/use-currency-region";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { track } from "@/lib/analytics";
+// ENABLED_CURRENCIES is still read by the escape-hatch toggle at the
+// foot of this component, even though the detection that also read it
+// has moved into useCurrencyRegion.
 import {
   DEFAULT_PLAN,
   ENABLED_CURRENCIES,
@@ -15,7 +19,6 @@ import {
   PAYWALL_PLANS,
   PLANS,
   PRIMARY_CURRENCY,
-  type Currency,
   type PlanId,
   type PlanInterval,
 } from "@/lib/subscription";
@@ -40,10 +43,23 @@ interface PaywallProps {
   /** Shown above the plans — why they're seeing this. */
   headline?: string;
   subline?: string;
+  /**
+   * Three lines drawn from what this person said in onboarding, each
+   * answering the objection they raised themselves.
+   *
+   * WHEN PRESENT IT REPLACES THE STOCK FEATURE LIST, rather than
+   * appending to it. Two lists at a price screen is one list too
+   * many, and the generic one is the weaker of the two: "answers
+   * questions about form" persuades nobody, while "miss a week and it
+   * starts from where you are" answers the exact reason they told us
+   * they quit last time.
+   *
+   * Absent for everyone who onboarded before 27 October 2026 and on
+   * every paywall reached from somewhere other than onboarding, which
+   * is why the stock list stays.
+   */
+  pitch?: string[];
 }
-
-/** What detection believes about where this visitor is. */
-type Region = "unknown" | "ng" | "intl";
 
 /**
  * The subscribe screen.
@@ -65,22 +81,24 @@ type Region = "unknown" | "ng" | "intl";
 export function Paywall({
   headline = "Start training with your coach",
   subline = "One subscription unlocks the coach, your plans, and every session you log.",
+  pitch,
 }: PaywallProps) {
   const { user } = useAuth();
-  const [currency, setCurrency] = useState<Currency>(PRIMARY_CURRENCY);
   /**
    * Where we think they are. Drives which price leads AND whether
    * the other one is advertised at all.
+   *
+   * The detection itself now lives in `useCurrencyRegion`, shared
+   * with the public pricing page. Moving it did not change its
+   * behaviour; it removed the possibility of the two surfaces
+   * disagreeing about which country someone is in.
    */
-  const [region, setRegion] = useState<Region>("unknown");
+  const { currency, region, userChose, choose } = useCurrencyRegion();
   const [selected, setSelected] = useState<PlanId>(
     DEFAULT_PLAN[PRIMARY_CURRENCY],
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // True once the user picks a currency themselves — after that,
-  // detection must never override their choice.
-  const [userChose, setUserChose] = useState(false);
   // null until known, and stays null if the count can't be read.
   const [seatsLeft, setSeatsLeft] = useState<number | null>(null);
 
@@ -108,93 +126,32 @@ export function Paywall({
     };
   }, []);
 
+
   /**
-   * Region detection, in two passes.
+   * Keep the selected plan in the currency that is actually showing.
    *
-   * THE OLD VERSION ONLY EVER SWITCHED TO NAIRA. It opened on
-   * PRIMARY_CURRENCY (NGN), checked for `Africa/Lagos`, and checked a
-   * geo header that returned `currency: null` for every country that
-   * was not Nigeria. So a visitor in London matched nothing, nothing
-   * changed, and they were shown Naira prices — which is the exact
-   * opposite of what the detection was for.
+   * This replaces the `setSelected` that used to sit inside the
+   * detection effect's `apply()`. It runs for BOTH causes of a
+   * currency change — detection and a deliberate tap — which the old
+   * split could not: `apply()` reset to the default plan, while
+   * `switchCurrency` preserved the interval, so the same visitor got
+   * different behaviour depending on which path moved them.
    *
-   * It is now three-way: Nigeria, international, or unknown.
-   *
-   * The TIMEZONE runs first because it is instant, needs no network,
-   * and survives a VPN that does not also change the system clock.
-   * The server header follows and wins when present — it reflects the
-   * real connection rather than a device setting. On plain Cloud Run
-   * it returns nothing (see api/geo), so in practice the timezone
-   * does the work today.
-   *
-   * KNOWN FALSE POSITIVE: eleven West and Central African zones share
-   * WAT with Lagos, and modern tzdb links several of them to
-   * `Africa/Lagos` outright — Porto-Novo, Niamey, Douala and the
-   * rest. Someone in Benin or Cameroon can therefore read as
-   * Nigerian and be shown Naira, which their card will not settle.
-   * That error is recoverable in one tap, which is why the escape
-   * hatch below is never removed entirely.
+   * Preserving the interval is the right rule in both cases. Someone
+   * who deliberately picked weekly and is then corrected to dollars
+   * still wants weekly; sending them back to the annual plan would
+   * quietly change what they are about to buy.
    */
   useEffect(() => {
-    // Nothing to detect when only one currency can be collected.
-    if (ENABLED_CURRENCIES.length < 2) return;
-
-    let cancelled = false;
-
-    function apply(next: Currency, detected: Region) {
-      if (cancelled) return;
-      setRegion(detected);
-      if (userChose) return;
-      setCurrency(next);
-      setSelected(DEFAULT_PLAN[next]);
-    }
-
-    try {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-      if (zone === "Africa/Lagos") {
-        apply("NGN", "ng");
-      } else if (zone) {
-        // A valid zone that is not Lagos is positive evidence of
-        // somewhere else — weaker than an IP, strong enough to pick
-        // which price to show first.
-        apply("USD", "intl");
-      }
-    } catch {
-      // Older browsers may not expose the zone — stay on the default.
-    }
-
-    fetch("/api/geo")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { currency?: string | null } | null) => {
-        if (data?.currency === "NGN") apply("NGN", "ng");
-        else if (data?.currency === "USD") apply("USD", "intl");
-      })
-      .catch(() => {
-        // Detection is a convenience — its failure changes nothing.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [userChose]);
-
-  /**
-   * Swapping currency keeps the INTERVAL the customer chose, rather
-   * than resetting to the default. Someone who deliberately picked
-   * weekly and then corrected the currency still wants weekly; sending
-   * them back to the 3-month plan would quietly change what they are
-   * about to buy.
-   */
-  function switchCurrency(next: Currency) {
-    setUserChose(true);
-    setCurrency(next);
-
-    const interval = PLANS[selected].interval;
-    const match = PAYWALL_PLANS[next].find(
-      (id) => PLANS[id].interval === interval,
-    );
-    setSelected(match ?? DEFAULT_PLAN[next]);
-  }
+    setSelected((current) => {
+      if (PLANS[current].currency === currency) return current;
+      const interval = PLANS[current].interval;
+      const match = PAYWALL_PLANS[currency].find(
+        (id) => PLANS[id].interval === interval,
+      );
+      return match ?? DEFAULT_PLAN[currency];
+    });
+  }, [currency]);
 
   const visiblePlans = PAYWALL_PLANS[currency].map((id) => PLANS[id]);
 
@@ -208,6 +165,11 @@ export function Paywall({
         plan: selected,
         currency,
         provider: "flutterwave",
+        // Read by the TikTok fan-out in `analytics.ts` as the value of
+        // an InitiateCheckout. Major units — naira and dollars, not
+        // kobo and cents — which is what both PostHog and TikTok
+        // expect and what Flutterwave is actually charging.
+        value: PLANS[selected].amount,
       });
       const idToken = await user.getIdToken();
 
@@ -267,7 +229,7 @@ export function Paywall({
           before a single number appears on screen.
         */}
         <ul className="mt-6 space-y-2">
-          {included.map((item) => (
+          {(pitch && pitch.length > 0 ? pitch : included).map((item) => (
             <li key={item} className="flex items-start gap-2.5">
               <Check
                 className="mt-0.5 size-3.5 shrink-0 text-moss"
@@ -321,7 +283,7 @@ export function Paywall({
               Prices in US dollars.{" "}
               <button
                 type="button"
-                onClick={() => switchCurrency("NGN")}
+                onClick={() => choose("NGN")}
                 className="font-medium text-moss underline underline-offset-4 outline-none transition-colors hover:text-moss-deep focus-visible:ring-2 focus-visible:ring-moss focus-visible:ring-offset-2 focus-visible:ring-offset-paper-raised"
               >
                 Paying from Nigeria?
@@ -333,7 +295,7 @@ export function Paywall({
                 <button
                   key={value}
                   type="button"
-                  onClick={() => switchCurrency(value)}
+                  onClick={() => choose(value)}
                   className={cn(
                     "flex-1 rounded-sm px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] outline-none transition-colors",
                     currency === value
@@ -503,4 +465,4 @@ export function Paywall({
       </p>
     </div>
   );
-}
+}

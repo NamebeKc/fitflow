@@ -17,6 +17,7 @@ import {
   profileGoals,
   type GoalId,
 } from "@/lib/profile";
+import { pitchFor } from "@/lib/onboarding-script";
 
 /**
  * ── VALUE BEFORE PRICE ──────────────────────────────────────────────
@@ -83,6 +84,14 @@ const GOAL_PLAN: Record<GoalId, { title: string; lines: string[] }> = {
       "Resistance work stays in — cardio alone costs you muscle",
     ],
   },
+  "belly-fat": {
+    title: "Fat loss first, core work second",
+    lines: [
+      "Visible abs come from body fat dropping, not from crunches — the plan is built that way round",
+      "Full-body resistance at 8–15 reps, so what you lose is fat and not muscle",
+      "Direct core work twice a week: part of the session, never the whole session",
+    ],
+  },
   endurance: {
     title: "An aerobic base you can actually build on",
     lines: [
@@ -128,6 +137,15 @@ export function PaywallFlow({
   const announced = useRef<Set<number>>(new Set());
 
   const goals = useMemo(() => profileGoals(profile), [profile]);
+  /*
+   * The three promises, chosen by their own onboarding answers.
+   *
+   * Empty for an account that predates the onboarding conversation,
+   * in which case `Paywall` falls back to its stock list. Computed
+   * here rather than inside `Paywall` because `PaywallFlow` is the
+   * only caller that knows this paywall follows onboarding.
+   */
+  const pitch = useMemo(() => (profile ? pitchFor(profile) : []), [profile]);
   const primary = goals[0] ?? "general";
   const secondary = goals[1];
 
@@ -194,6 +212,7 @@ export function PaywallFlow({
               subline={
                 subline ?? "Your plan is built. Subscribe to start training."
               }
+              pitch={pitch}
             />
           )}
         </motion.div>

@@ -4,7 +4,6 @@ import { ChevronDown } from "lucide-react";
 import {
   GUARANTEE_DAYS,
   PLANS,
-  TRIAL_DAYS,
 } from "@/lib/plan-catalogue";
 
 /**
@@ -55,12 +54,12 @@ export const FAQS: Faq[] = [
   {
     question: "Can my employer, gym or trainer see what I log?",
     answer:
-      "No. Your training log is visible to you and to nobody else. No employer, gym or trainer can see what you logged, and AdimFit does not sell your data or share it with advertisers. Where an organisation sponsors accounts, it receives aggregate figures only — never an individual's activity.",
+      "Your employer, never — with or without your agreement. Where an organisation sponsors accounts it receives aggregate figures only, suppressed below ten people so nobody can be worked out by subtraction, and there is no setting that changes that. A trainer, gym or health plan can see your training only if you connect them yourself: you are asked once, shown the exact list of what they would and would not see, and can disconnect in one tap from your profile. Even connected, none of them sees your email, your weight, your measurements or anything you say to your AI coach — and a gym or health plan does not see your sets and reps either. AdimFit does not sell your data or share it with advertisers."
   },
   {
     question: "How much does AdimFit cost?",
     answer:
-      `AdimFit is ${PLANS.monthly_usd.display} a month or ${PLANS.annual_usd_2026.display} a year — founding-cohort pricing, half the standard price. In Nigeria that is ${PLANS.monthly_ngn.display} monthly or ${PLANS.annual_ngn_2026.display} yearly. Every account starts with a ${TRIAL_DAYS}-day free trial and no card, and any charge is refundable for ${GUARANTEE_DAYS} days on request.`,
+      `AdimFit is ${PLANS.monthly_usd.display} a month or ${PLANS.annual_usd_2026.display} a year — founding-cohort pricing, half the standard price. In Nigeria that is ${PLANS.monthly_ngn.display} monthly or ${PLANS.annual_ngn_2026.display} yearly. There is no free trial: you pay for your first week — ${PLANS.weekly_ngn.display} in Nigeria, ${PLANS.weekly_usd.display} elsewhere — and cancel any time. Any charge is refundable for ${GUARANTEE_DAYS} days on request.`,
   },
   {
     question: "Does AdimFit need a smartwatch or fitness tracker?",

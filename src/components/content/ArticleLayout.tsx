@@ -4,8 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { GUIDES, guide, guideDate, type Guide } from "@/content/guides";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { guideDate } from "@/content/guides";
+import {
+  COLLECTIONS,
+  entryFor,
+  pathFor,
+  type CollectionId,
+  type ContentEntry,
+} from "@/content/collections";
+import { PLANS } from "@/lib/plan-catalogue";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -26,18 +33,30 @@ import { SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
  * The call to action at the foot is deliberately quiet and its prices
  * come from the plan catalogue. A guide that argues honestly and then
  * shouts at the reader has wasted the credit it just earned.
+ *
+ * ── NOW SERVES TWO CLUSTERS ─────────────────────────────────────────
+ * `collection` defaults to "guides", so every existing call site is
+ * unchanged and renders exactly what it rendered before. `/for` pages
+ * pass "for" and get the same three schema nodes with their own
+ * breadcrumb and their own set of related links.
+ *
+ * Defaulting rather than threading the argument through six working
+ * pages was the point: this file is the only one that had to change.
  * ─────────────────────────────────────────────────────────────────────
  */
 
 export function ArticleLayout({
   slug,
+  collection = "guides",
   children,
 }: {
   slug: string;
+  collection?: CollectionId;
   children: ReactNode;
 }) {
-  const entry = guide(slug);
-  const url = absoluteUrl(`/guides/${entry.slug}`);
+  const entry = entryFor(collection, slug);
+  const parent = COLLECTIONS[collection];
+  const url = absoluteUrl(pathFor(collection, entry.slug));
 
   const graph = {
     "@context": "https://schema.org",
@@ -73,8 +92,8 @@ export function ArticleLayout({
           {
             "@type": "ListItem",
             position: 2,
-            name: "Guides",
-            item: absoluteUrl("/guides"),
+            name: parent.label,
+            item: absoluteUrl(parent.basePath),
           },
           { "@type": "ListItem", position: 3, name: entry.h1, item: url },
         ],
@@ -101,8 +120,11 @@ export function ArticleLayout({
             </li>
             <li aria-hidden>/</li>
             <li>
-              <Link href="/guides" className="transition-colors hover:text-ink-muted">
-                Guides
+              <Link
+                href={parent.basePath}
+                className="transition-colors hover:text-ink-muted"
+              >
+                {parent.label}
               </Link>
             </li>
           </ol>
@@ -123,7 +145,7 @@ export function ArticleLayout({
         <div className="mt-12">{children}</div>
 
         <FaqBlock entry={entry} />
-        <Related entry={entry} />
+        <Related entry={entry} collection={collection} />
         <CallToAction />
       </article>
 
@@ -181,10 +203,16 @@ function SiteFooter() {
           <Link href="/guides" className="transition-colors hover:text-ink">
             Guides
           </Link>
+          <Link href="/trainers" className="transition-colors hover:text-ink">
+            For trainers
+          </Link>
           <Link href="/research" className="transition-colors hover:text-ink">
             Research
           </Link>
-          <Link href="/privacy" className="transition-colors hover:text-ink">
+          <Link href="/about" className="transition-colors hover:text-ink">
+              About
+            </Link>
+            <Link href="/privacy" className="transition-colors hover:text-ink">
             Privacy
           </Link>
           <Link href="/terms" className="transition-colors hover:text-ink">
@@ -196,7 +224,7 @@ function SiteFooter() {
   );
 }
 
-function FaqBlock({ entry }: { entry: Guide }) {
+function FaqBlock({ entry }: { entry: ContentEntry }) {
   return (
     <section className="mt-16" aria-labelledby="faq-heading">
       <h2
@@ -229,10 +257,20 @@ function FaqBlock({ entry }: { entry: Guide }) {
   );
 }
 
-function Related({ entry }: { entry: Guide }) {
+function Related({
+  entry,
+  collection,
+}: {
+  entry: ContentEntry;
+  collection: CollectionId;
+}) {
+  // Related slugs resolve WITHIN the entry's own collection. Looking
+  // them up globally would let a /for page link to a guide by slug
+  // collision and render a breadcrumb that contradicts the URL.
+  const siblings = COLLECTIONS[collection].entries;
   const others = entry.related
-    .map((slug) => GUIDES.find((g) => g.slug === slug))
-    .filter((g): g is Guide => Boolean(g));
+    .map((slug) => siblings.find((g) => g.slug === slug))
+    .filter((g): g is ContentEntry => Boolean(g));
 
   if (others.length === 0) return null;
 
@@ -248,7 +286,7 @@ function Related({ entry }: { entry: Guide }) {
         {others.map((other) => (
           <li key={other.slug}>
             <Link
-              href={`/guides/${other.slug}`}
+              href={pathFor(collection, other.slug)}
               className="group flex items-start justify-between gap-6 rounded-md border border-rule bg-paper-raised px-6 py-4 outline-none transition-colors hover:border-moss/25 focus-visible:ring-2 focus-visible:ring-moss"
             >
               <span>
@@ -281,7 +319,7 @@ function CallToAction() {
       <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
         AdimFit logs each session in seconds and builds the next one from
         what you actually did. {PLANS.monthly_usd.display} a month, or{" "}
-        {PLANS.annual_usd_2026.display} a year. {TRIAL_DAYS}-day free trial,
+        {PLANS.annual_usd_2026.display} a year, or {PLANS.weekly_usd.display} for one week.
         no card required.
       </p>
       <Link

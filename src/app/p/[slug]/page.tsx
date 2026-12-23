@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import type { PartnerStats } from "@/lib/partner-stats";
 
 /**
  * A partner's dashboard.
@@ -19,16 +20,27 @@ import { Skeleton } from "@/components/ui/skeleton";
  * `partner-add.mjs --rotate-token` without touching anything else.
  */
 
-interface Stats {
-  name: string;
-  status: string;
-  signups: number;
-  conversions: number;
-  conversionRate: number | null;
-  accruedAmount: number;
-  currency: string;
-  perConversion: number;
-  capTotal: number | null;
+/**
+ * THE SERVER'S SHAPE, NOT A COPY OF IT.
+ *
+ * This was a hand-written interface listing the fields someone
+ * believed `/api/partners/stats` returned, and it had drifted. It
+ * declared `conversionRate` and `accruedAmount`; the API returns
+ * `signupToPaid` and `amountDue`. Because the fetch result is cast
+ * with `as Stats`, TypeScript accepted the lie, and this dashboard
+ * rendered "Conversion —" and "Earned ₦NaN" to every partner who
+ * opened a token link. It took a build error on an unrelated field
+ * to surface it.
+ *
+ * `partner-stats.ts` exists to stop exactly this — its own header
+ * says a partner reading two different totals depending on how they
+ * arrived is "a conversation about whether we can count". The
+ * signed-in dashboard at /partners already extends `PartnerStats`.
+ * This one now does too, so the contract is checked rather than
+ * described.
+ */
+interface Stats extends PartnerStats {
+  slug?: string;
 }
 
 export default function PartnerPage() {
@@ -137,8 +149,9 @@ function PartnerDashboard() {
         {stats.name}
       </h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">
-        {money(stats.perConversion)} per person who subscribes through your
-        link.
+        {stats.sharePercent !== null
+          ? `${stats.shareBand} of the first payment from each person who subscribes through your link, depending on the plan they pick.`
+          : `${money(stats.perConversion)} per person who subscribes through your link.`}
       </p>
 
       <div className="mt-7 grid grid-cols-2 gap-3">
@@ -150,10 +163,30 @@ function PartnerDashboard() {
         />
         <Stat
           label="Conversion"
-          value={stats.conversionRate === null ? "—" : `${stats.conversionRate}%`}
+          value={stats.signupToPaid === null ? "—" : `${stats.signupToPaid}%`}
         />
-        <Stat label="Earned" value={money(stats.accruedAmount)} accent />
+        {/*
+          Owed, not lifetime earned — the same choice the signed-in
+          dashboard makes. Lifetime is the flattering number and the
+          one a partner cannot act on; what they open this to find out
+          is what is still coming.
+        */}
+        <Stat label="Owed" value={money(stats.amountDue)} accent />
       </div>
+
+      {/*
+        Why a small balance has not arrived. Without this a partner
+        reads a figure they are owed, waits a month, and concludes the
+        programme does not pay.
+      */}
+      {stats.amountDue > 0 && stats.amountDue < stats.payoutMinimum && (
+        <p className="mt-4 rounded-md border border-rule bg-paper-sunken px-3.5 py-3 text-[13px] leading-relaxed text-ink-muted">
+          Payouts go out once your balance reaches{" "}
+          {money(stats.payoutMinimum)} — transfer fees make anything
+          smaller cost more than it is worth to send. Nothing expires;
+          it rolls into the next run.
+        </p>
+      )}
 
       {stats.capTotal !== null && (
         <p className="mt-4 text-[13px] leading-relaxed text-ink-faint">

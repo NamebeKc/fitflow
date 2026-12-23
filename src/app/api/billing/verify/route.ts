@@ -17,7 +17,7 @@ import { trackServer } from "@/lib/analytics-server";
 import { sendOnce } from "@/lib/email/mailer";
 import { recipientFor } from "@/lib/email/recipient";
 import { receipt } from "@/lib/email/templates";
-import { recordReferralConversion } from "@/lib/referral";
+import { recordReferralPending } from "@/lib/referral";
 
 /**
  * Confirms a payment after the customer returns from checkout.
@@ -190,7 +190,24 @@ export async function POST(request: Request) {
     // can carry the partner. Never throws — a bounty that fails to
     // record is a support ticket; a 500 here would read to a customer
     // who has just paid as a failed transaction.
-    const referral = await recordReferralConversion(uid, ref);
+    /*
+     * NOT AN ACCRUAL — A PENDING CLAIM.
+     *
+     * The bounty used to land here, the instant the payment cleared,
+     * which meant the 7-day refund guarantee and any chargeback came
+     * straight out of money already promised to a trainer. It now
+     * waits PARTNER_QUALIFY_DAYS and is confirmed by
+     * /api/referral/sweep only if the client is still subscribed.
+     *
+     * The amount and the rate are frozen here, so the trainer is paid
+     * what was published on the day their client subscribed.
+     */
+    const referral = await recordReferralPending(
+      uid,
+      ref,
+      { amount: plan.amount, currency: plan.currency },
+      planId,
+    );
 
     // Server-side: a browser could fire this without paying, and ad
     // blockers would lose a share of the conversions that did happen.
@@ -201,8 +218,11 @@ export async function POST(request: Request) {
       amount: plan.amount,
       // Lets PostHog break the monetization funnel down by partner
       // without a second source of truth.
-      referral_code: referral.recorded ? referral.partnerSlug : null,
-      cohort: referral.recorded ? referral.cohort : null,
+      // Attribution is known at payment time even though the bounty
+      // is not yet earned, so the conversion event still names the
+      // partner who sent them.
+      referral_code: referral.partnerSlug,
+      cohort: referral.cohort,
     });
 
     return NextResponse.json({ entitled: true, plan: planId });
@@ -213,4 +233,4 @@ export async function POST(request: Request) {
       { status: 502 },
     );
   }
-}
+}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { PLANS, TRIAL_DAYS } from "@/lib/plan-catalogue";
+import { PLANS, entryOffer } from "@/lib/plan-catalogue";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 import { HEADLINES, type HeadlineKey } from "@/components/marketing/headlines";
 import { HeroVideo } from "@/components/marketing/HeroVideo";
@@ -13,8 +13,9 @@ import { FeatureSection } from "@/components/marketing/FeatureSection";
 import { ConversionCard } from "@/components/marketing/ConversionCard";
 import { LandingAnalytics } from "@/components/marketing/LandingAnalytics";
 import { FAQS, FaqSection } from "@/components/marketing/FaqSection";
-import { socialProfileUrls } from "@/lib/social";
+import { entityUrls } from "@/lib/social";
 import { SocialLinks } from "@/components/marketing/SocialLinks";
+import { ListingLinks } from "@/components/marketing/ListingLinks";
 
 /**
  * ── THE FRONT DOOR ──────────────────────────────────────────────────
@@ -123,7 +124,11 @@ function StructuredData() {
       name: `${plan.label} — ${plan.currency}`,
       price: plan.amount.toString(),
       priceCurrency: plan.currency,
-      url: absoluteUrl("/#pricing"),
+      // The dedicated page, not the anchor on this one. An
+      // assistant asked what AdimFit costs follows this URL, and
+      // an anchor halfway down the homepage is a worse answer than
+      // a page whose whole subject is the question.
+      url: absoluteUrl("/pricing"),
       availability: "https://schema.org/InStock",
     };
   };
@@ -139,11 +144,14 @@ function StructuredData() {
         logo: absoluteUrl("/logo-horizontal.png"),
         description:
           "AdimFit builds personalised training from a person's own logged sessions. Available worldwide as a web app.",
-        // The profiles and this site are one entity. For a domain with
-        // no search history, this is one of the few entity signals
-        // available, and it is what lets a knowledge graph connect the
-        // brand rather than treat the name as a loose string.
-        sameAs: socialProfileUrls(),
+        // The profiles, the third-party listings and this site are one
+        // entity. For a domain with no search history, this is one of
+        // the few entity signals available, and it is what lets a
+        // knowledge graph connect the brand rather than treat the name
+        // as a loose string. The Product Hunt URL carries more weight
+        // here than any of the social profiles, because Product Hunt is
+        // already a node in the graph this is trying to attach to.
+        sameAs: entityUrls(),
       },
       {
         "@type": "SoftwareApplication",
@@ -215,6 +223,18 @@ function NavBar() {
           className="hidden text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss sm:block"
         >
           Guides
+        </Link>
+        {/* Pricing earned a nav slot the moment it became a page:
+            it is the highest-intent query a subscription product has,
+            and a link from every view of the homepage is the cheapest
+            ranking signal available for it. Unlike Guides it is NOT
+            hidden on small screens — most of this audience is on a
+            phone, and the price is what they came to check. */}
+        <Link
+          href="/pricing"
+          className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+        >
+          Pricing
         </Link>
         <a
           href="#auth"
@@ -514,12 +534,35 @@ function PricingBand() {
                 href="#auth"
                 className="mt-6 flex items-center justify-center gap-2 rounded-full bg-lime px-7 py-3.5 text-[15px] font-semibold text-on-lime outline-none transition-all hover:bg-lime-press focus-visible:ring-2 focus-visible:ring-moss active:translate-y-px"
               >
-                Start free
+                Start this week
                 <ArrowRight className="size-4" strokeWidth={2.5} />
               </a>
 
+              {/*
+                USD, matching the band it sits under.
+                
+                This said ₦2,500 for a day, which put three currencies
+                in one block: a $7.99 headline figure, a naira entry
+                price beneath it, and a link offering "Naira prices"
+                as if they were elsewhere. The naira figures have their
+                own home in the prose to the left and on /pricing.
+              */}
               <p className="mt-3 text-center text-[12px] text-ink-muted">
-                {TRIAL_DAYS}-day free trial · No card required
+                {entryOffer("USD").line}
+              </p>
+
+              {/*
+                This band shows two of eight live plans. Someone
+                weighing weekly against lifetime used to have nowhere
+                to go but the paywall, which is behind a signup.
+              */}
+              <p className="mt-3 text-center text-[12px]">
+                <Link
+                  href="/pricing"
+                  className="text-moss underline underline-offset-4 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+                >
+                  See all plans and Naira prices
+                </Link>
               </p>
             </div>
           </div>
@@ -556,6 +599,39 @@ function Footer() {
             >
               Guides
             </Link>
+            {/*
+              FOR TRAINERS LIVES IN THE FOOTER, NOT THE NAV.
+              It is a different audience from everyone else on this
+              page, and a second call to action beside "Sign in"
+              competes with the one the page exists for. The footer is
+              where someone who came looking for it will look, and
+              every other route to it — a direct link, search, the
+              sitemap — bypasses this page entirely.
+
+              It is here at all because without it the page was an
+              orphan: built, in the sitemap, and linked from nowhere a
+              person could click.
+            */}
+            <Link
+              href="/trainers"
+              className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+            >
+              For trainers
+            </Link>
+            {/*
+              FOR HEALTH PLANS, beside For trainers and for the same
+              reason. It is a third audience — an HMO buyer, not a
+              member and not a coach — and a third call to action in
+              the header would compete with the one this page exists
+              for. Its traffic arrives from email, search and the
+              research pages; this link stops it being an orphan.
+            */}
+            <Link
+              href="/hmos"
+              className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
+            >
+              For health plans
+            </Link>
             <Link
               href="/research"
               className="text-[13px] text-ink-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-moss"
@@ -576,7 +652,10 @@ function Footer() {
             </Link>
           </nav>
 
-          <SocialLinks className="-ml-2.5" />
+          <div className="space-y-4">
+            <SocialLinks className="-ml-2.5" />
+            <ListingLinks />
+          </div>
         </div>
 
         <p className="max-w-md text-[12px] leading-relaxed text-ink-muted">

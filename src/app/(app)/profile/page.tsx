@@ -9,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Paywall } from "@/components/billing/Paywall";
 import { SubscriptionCard } from "@/components/billing/SubscriptionCard";
 import { InstallCard } from "@/components/pwa/InstallCard";
+import { DataAccessCard } from "@/components/profile/DataAccessCard";
 import { DeleteAccountCard } from "@/components/profile/DeleteAccountCard";
 import { EmailCard } from "@/components/profile/EmailCard";
 import { ReminderCard } from "@/components/profile/ReminderCard";
+import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { OnboardingWizard } from "@/components/profile/OnboardingWizard";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -35,7 +37,17 @@ export default function ProfilePage() {
   const [showPaywall, setShowPaywall] = useState(false);
 
   const busy = isLoading || isSaving;
-  const showWizard = !busy && (!profile || isEditing);
+  /*
+   * FIRST SETUP AND EDITING ARE DIFFERENT SCREENS NOW.
+   *
+   * A brand-new account gets `OnboardingFlow` — the conversation,
+   * the blueprint, then the form. Somebody changing their weight gets
+   * the form on its own: re-running five psychological questions to
+   * correct a typo would be absurd, and the answers they gave the
+   * first time are already on the profile.
+   */
+  const showFlow = !busy && !profile;
+  const showWizard = !busy && Boolean(profile) && isEditing;
   const showView = !busy && profile && !isEditing;
 
   async function handleComplete(next: UserProfile) {
@@ -76,19 +88,32 @@ export default function ProfilePage() {
     <div className="flex flex-col gap-6">
       <header>
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-          {showView ? "Training profile" : "Setup"}
+          {showView ? "Training profile" : showFlow ? "" : "Setup"}
         </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">
-          Profile
-        </h1>
-        <p className="mt-1.5 text-sm text-ink-muted">
-          {showView
-            ? "The context your coach plans around."
-            : "A few details so your coaching is tailored to you."}
-        </p>
+        {/* The conversation writes its own headings, one per screen.
+            A page title above them would compete with the question. */}
+        {!showFlow && (
+          <>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">
+              Profile
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-muted">
+              {showView
+                ? "The context your coach plans around."
+                : "A few details so your coaching is tailored to you."}
+            </p>
+          </>
+        )}
       </header>
 
       {busy && <ProfileSkeleton />}
+
+      {showFlow && (
+        <OnboardingFlow
+          displayName={user?.displayName}
+          onComplete={(next) => void handleComplete(next)}
+        />
+      )}
 
       {showWizard && (
         <OnboardingWizard
@@ -105,6 +130,13 @@ export default function ProfilePage() {
           <ReminderCard />
           <EmailCard />
           <ProfileView profile={profile} onEdit={() => setIsEditing(true)} />
+
+          {/* The permanent address for withdrawing consent, which is
+              what makes the one-time prompt on the dashboard honest.
+              Renders for everybody — with nothing connected it says
+              so, and it is the only place the employer answer is
+              stated where somebody is already looking for it. */}
+          <DataAccessCard />
 
           {/* Last on the page, and behind a link — findable without
               being adjacent to anything routine. */}

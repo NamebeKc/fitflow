@@ -3,7 +3,6 @@ import {
   GUARANTEE_DAYS,
   PAYWALL_PLANS,
   PLANS,
-  TRIAL_DAYS,
   type PlanId,
 } from "@/lib/plan-catalogue";
 import { absoluteUrl } from "@/lib/site";
@@ -56,7 +55,7 @@ ${rows(PAYWALL_PLANS.NGN)}
 
 ## Terms
 
-- **Free trial:** ${TRIAL_DAYS} days, no card required, on every new account.
+- **No free trial.** The first week is paid for up front: ${PLANS.weekly_ngn.display} in Nigeria, ${PLANS.weekly_usd.display} elsewhere. Cancel any time.
 - **Refunds:** any charge is refunded on request within ${GUARANTEE_DAYS} days,
   no reason needed. This applies to renewals, not only first purchases.
 - **Standard price:** the "standard price" column is what the plan

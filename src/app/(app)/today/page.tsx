@@ -10,6 +10,8 @@ import { track } from "@/lib/analytics";
 import { TrialBanner } from "@/components/billing/TrialBanner";
 import { TabGuide } from "@/components/onboarding/TabGuide";
 import { BaselinePrompt } from "@/components/onboarding/BaselinePrompt";
+import { AssignmentBoard } from "@/components/coach/AssignmentBoard";
+import { GrantPrompt } from "@/components/coach/GrantPrompt";
 import { CoachQuickActions } from "@/components/dashboard/CoachQuickActions";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { TodayWorkoutCard } from "@/components/dashboard/TodayWorkoutCard";
@@ -97,6 +99,18 @@ export default function DashboardPage() {
           answered. See BaselinePrompt for why it isn't in onboarding. */}
       {!isLoading && profile && (
         <BaselinePrompt workoutCount={workouts?.length ?? 0} />
+      )}
+
+      {/* Asked once, server-side, and only of someone a trainer, gym
+          or health plan has a recorded claim to ask. Renders null for
+          everyone else — which is almost everyone. */}
+      {!isLoading && profile && <GrantPrompt />}
+
+      {/* Above the weekly summary deliberately: work someone else is
+          expecting of you today outranks a report on last week.
+          Renders null when no trainer has set anything. */}
+      {!isLoading && profile && (
+        <AssignmentBoard workouts={workouts ?? []} />
       )}
 
       {(isLoading || needsOnboarding) && <DashboardSkeleton />}

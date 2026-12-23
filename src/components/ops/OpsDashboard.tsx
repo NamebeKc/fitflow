@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ops/StatTile";
 import type { SparkPoint } from "@/components/ops/Sparkline";
+import type {
+  DailySnapshot,
+  OpsSummary,
+} from "@/lib/ops/metrics";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 /**
@@ -34,60 +38,16 @@ import { useAuth } from "@/components/providers/AuthProvider";
 
 /* ── Types mirroring /api/ops/summary ─────────────────────────────── */
 
-interface Snapshot {
-  date: string;
-  stock: {
-    accounts: number;
-    onboarded: number;
-    byStatus: Record<string, number>;
-    entitled: number;
-    mrrNgn: number;
-    mrrUsd: number;
-    lifetimeNgn: number;
-    lifetimeUsd: number;
-    planMix: Record<string, number>;
-    foundingClaimed: number;
-    foundingRemaining: number;
-  };
-  flow: {
-    signups: number;
-    onboarded: number;
-    conversions: number;
-    workoutsLogged: number;
-    activeLoggers: number;
-    emailsByKind: Record<string, number>;
-    emailsFailed: number;
-    aiRequests: number;
-    aiCostUsd: number;
-    aiCacheHitRate: number | null;
-  };
-  partners: Array<{
-    slug: string;
-    name: string;
-    status: string;
-    views: number;
-    signups: number;
-    conversions: number;
-    amountEarned: number;
-    amountDue: number;
-    currency: string;
-  }>;
-}
-
-interface Summary {
-  today: Snapshot;
-  history: Snapshot[];
-  posthog: {
-    days: Array<{ day: string; event: string; count: number }>;
-    sources: Array<{ code: string; signups: number }>;
-  } | null;
-  meta: {
-    days: number;
-    missingSnapshots: string[];
-    usdNgn: number;
-    generatedAt: string;
-  };
-}
+/*
+ * NO LOCAL COPY OF THE RESPONSE SHAPE.
+ *
+ * Two interfaces used to sit here — a hand-written `Snapshot` and a
+ * hand-written `Summary` — and the fetch result was cast onto them.
+ * TypeScript then checked this file against what it claimed the
+ * server sends rather than against what the server actually sends,
+ * so new fields on the real snapshot were invisible here and the
+ * build failed on the line that read one.
+ */
 
 /* ── Formatting ───────────────────────────────────────────────────── */
 
@@ -109,8 +69,8 @@ const shortDay = (iso: string) => iso.slice(5);
 /* ── Series helpers ───────────────────────────────────────────────── */
 
 function series(
-  rows: Snapshot[],
-  pick: (row: Snapshot) => number,
+  rows: DailySnapshot[],
+  pick: (row: DailySnapshot) => number,
 ): SparkPoint[] {
   return rows.map((row) => ({ label: shortDay(row.date), value: pick(row) }));
 }
@@ -139,7 +99,7 @@ function flowDelta(points: SparkPoint[]): number | null {
 
 export function OpsDashboard() {
   const { user } = useAuth();
-  const [data, setData] = useState<Summary | null>(null);
+  const [data, setData] = useState<OpsSummary | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">(
     "loading",
   );
@@ -158,7 +118,7 @@ export function OpsDashboard() {
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
-      setData((await response.json()) as Summary);
+      setData((await response.json()) as OpsSummary);
       setState("ready");
     } catch {
       setState("error");
@@ -372,6 +332,74 @@ export function OpsDashboard() {
         />
       </Section>
 
+      {/*
+        ── THE COHORT ROW ─────────────────────────────────────────────
+        Cumulative, not daily, and placed above the flows because
+        these are the numbers decisions turn on. Everything here was
+        computable for weeks and was being argued about from a PRD
+        estimate instead — the referral share was nearly priced
+        against a cost figure that turned out to be wrong by more than
+        an order of magnitude.
+
+        TRIAL-TO-PAID CARRIES ITS OWN THRESHOLD. The GTM plan set 12%
+        as the line below which "the problem is the product's value,
+        not the funnel". A tile that shows 2.5% without that number
+        beside it is a tile you can look at without flinching, which
+        defeats the point of having it.
+      */}
+      <Section title="Cohort">
+        <StatTile
+          label="Trial to paid"
+          value={pct(
+            today.stock.trialToPaid === null
+              ? null
+              : today.stock.trialToPaid / 100,
+          )}
+          note={`${today.stock.everPaid} paid of ${today.stock.trialsStarted} trials · GTM gate is 12%`}
+          goodWhen="up"
+          points={series(rows, (r) => r.stock.trialToPaid ?? 0)}
+          delta={stockDelta(series(rows, (r) => r.stock.trialToPaid ?? 0))}
+        />
+        <StatTile
+          label="Ever logged a workout"
+          value={pct(
+            today.stock.everLoggedRate === null
+              ? null
+              : today.stock.everLoggedRate / 100,
+          )}
+          note={`${today.stock.everLogged} of ${today.stock.accounts} accounts · ${
+            today.stock.accounts - today.stock.everLogged
+          } never have`}
+          goodWhen="up"
+          points={series(rows, (r) => r.stock.everLoggedRate ?? 0)}
+          delta={stockDelta(series(rows, (r) => r.stock.everLoggedRate ?? 0))}
+        />
+        <StatTile
+          label="Logged in last 7 days"
+          value={today.stock.activeLoggers7.toLocaleString()}
+          note={`${today.stock.activeLoggers30} in 30 days · ${today.stock.totalWorkouts} workouts all time`}
+          goodWhen="up"
+          points={series(rows, (r) => r.stock.activeLoggers7)}
+          delta={stockDelta(series(rows, (r) => r.stock.activeLoggers7))}
+        />
+        <StatTile
+          label="Measured cost per active user"
+          value={
+            today.stock.aiCostPerActiveUsd === null
+              ? "—"
+              : `$${today.stock.aiCostPerActiveUsd.toFixed(2)}`
+          }
+          note={
+            today.stock.aiCostDays < 30
+              ? `per month · only ${today.stock.aiCostDays} days of data, rate not total`
+              : `per month · $${(today.stock.aiCostPerAccountUsd ?? 0).toFixed(2)} per account`
+          }
+          goodWhen="down"
+          points={series(rows, (r) => r.stock.aiCostPerActiveUsd ?? 0)}
+          delta={stockDelta(series(rows, (r) => r.stock.aiCostPerActiveUsd ?? 0))}
+        />
+      </Section>
+
       <Section title="Acquisition and activation">
         <StatTile
           label="Accounts created"
@@ -511,7 +539,7 @@ function PostHogSection({
   posthog,
   days,
 }: {
-  posthog: Summary["posthog"];
+  posthog: OpsSummary["posthog"];
   days: number;
 }) {
   if (!posthog) {

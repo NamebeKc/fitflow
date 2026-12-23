@@ -23,7 +23,27 @@ import { PostHog } from "posthog-node";
 
 export type ServerAnalyticsEvent =
   | "reminder_sent"
+  /**
+   * LEGACY. Fired while the free trial existed; nothing mints it
+   * since 27 October 2026. Kept in the union so historical PostHog
+   * funnels built on it still resolve, and so that the drop in this
+   * event has an explanation next to it rather than looking like
+   * instrumentation that broke.
+   */
   | "trial_started"
+  /**
+   * A new account reached the paid-first-week gate — the event that
+   * replaced `trial_started` as the top of the monetisation funnel.
+   *
+   * Fired when the billing document is first written, which is on
+   * first entitlement check after onboarding. `trial_converted` still
+   * marks the other end, so the funnel is paywall_reached →
+   * checkout_started → trial_converted and the middle step is the one
+   * worth watching: under a free trial, drop-off happened at day
+   * seven and was invisible; under this it happens in the first
+   * minute and is a number.
+   */
+  | "paywall_reached"
   | "trial_converted"
   | "subscription_activated"
   | "subscription_renewed"
@@ -46,7 +66,12 @@ export type ServerAnalyticsEvent =
   // a user to cancel. A trial that doesn't convert simply expires —
   // visible as `trial_started` with no matching `trial_converted`
   // within 7 days, or explicitly as this event.
-  | "entitlement_denied";
+  | "entitlement_denied"
+  // A trainer's 10% on a renewal, accrued. Fired only when the share
+  // was actually recorded, so the count is of money owed and not of
+  // renewals that happened to belong to a partner — most do not, and
+  // one whose client has disconnected deliberately pays nothing.
+  | "partner_renewal_share_accrued";
 
 let client: PostHog | null = null;
 
